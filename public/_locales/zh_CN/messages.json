@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "用户指南"
+  },
+  "addSiteRule": {
+    "message": "+ 添加网站规则"
+  },
+  "aliasNotePlaceholder": {
+    "message": "添加备注（例如：账单、促销注册）..."
+  },
+  "currentWebsiteLabel": {
+    "message": "已检测到当前网站"
+  },
+  "deleteSiteRule": {
+    "message": "删除网站规则"
+  },
+  "editNote": {
+    "message": "编辑备注"
+  },
+  "editSiteRule": {
+    "message": "编辑网站规则"
+  },
+  "fillOnPage": {
+    "message": "填入页面"
+  },
+  "filled": {
+    "message": "已填入"
+  },
+  "generateAndFill": {
+    "message": "生成并填入"
+  },
+  "importMerge": {
+    "message": "合并"
+  },
+  "importPreviewFullNote": {
+    "message": "选择将此备份与现有数据合并，或完全替换现有数据。"
+  },
+  "importPreviewLegacyNote": {
+    "message": "检测到旧版设置文件，将仅恢复设置和预设。"
+  },
+  "importPreviewTitle": {
+    "message": "导入预览"
+  },
+  "importReplace": {
+    "message": "替换"
+  },
+  "keyboardShortcuts": {
+    "message": "键盘快捷键"
+  },
+  "mainAccountLabel": {
+    "message": "主账号："
+  },
+  "noSiteRules": {
+    "message": "暂无网站规则"
+  },
+  "noteForAlias": {
+    "message": "$ALIAS$ 的备注",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "预览："
+  },
+  "previousWebsiteAlias": {
+    "message": "之前在此网站使用过"
+  },
+  "removePreset": {
+    "message": "移除预设"
+  },
+  "ruleActiveAccount": {
+    "message": "当前账号"
+  },
+  "ruleModeNew": {
+    "message": "总是新建"
+  },
+  "ruleModeReuse": {
+    "message": "复用旧别名"
+  },
+  "ruleSitePlaceholder": {
+    "message": "网站（如 github.com）"
+  },
+  "saveNote": {
+    "message": "保存备注"
+  },
+  "saveRule": {
+    "message": "保存规则"
+  },
+  "saveSiteRule": {
+    "message": "保存网站规则"
+  },
+  "shortcutCloseModal": {
+    "message": "关闭设置或弹窗"
+  },
+  "shortcutContextAnywhere": {
+    "message": "任意位置"
+  },
+  "shortcutContextCustomTag": {
+    "message": "在自定义标签输入框中"
+  },
+  "shortcutContextModal": {
+    "message": "在设置或二维码弹窗中"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "使用自定义标签生成别名"
+  },
+  "shortcutOpenSettings": {
+    "message": "打开设置"
+  },
+  "siteRuleForHost": {
+    "message": "$HOST$ 的规则",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "本月"
+  },
+  "timelineToday": {
+    "message": "今天"
+  },
+  "timelineWeek": {
+    "message": "本周"
+  },
+  "toastCopiedNoField": {
+    "message": "已复制 $EMAIL$（页面未找到邮箱框）",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "已填入 $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "备注已保存"
+  },
+  "toastRuleDeleted": {
+    "message": "网站规则已删除"
+  },
+  "toastRuleSaved": {
+    "message": "网站规则已保存"
+  },
+  "websiteRules": {
+    "message": "网站别名规则"
+  },
+  "websiteRulesDescription": {
+    "message": "为指定域名配置优先标签、账号以及复用模式。"
+  },
+  "commandGenerateAndFill": {
+    "message": "为当前网站生成并填写别名"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "生成并填写网站别名"
+  },
+  "shortcutContextWebpage": {
+    "message": "任意网页邮箱输入框"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "规则标签后缀"
+  },
+  "suggestRulePrompt": {
+    "message": "将 +$TAG$ 保存为 $HOST$ 的规则？",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "启用"
+  },
+  "statusArchived": {
+    "message": "已归档"
+  },
+  "statusBurned": {
+    "message": "已停用"
+  },
+  "allStatuses": {
+    "message": "所有状态"
+  },
+  "copyGmailFilter": {
+    "message": "复制 Gmail 筛选条件"
+  },
+  "toastStatusUpdated": {
+    "message": "别名状态已更新"
+  },
+  "toastGmailFilterCopied": {
+    "message": "已复制 Gmail 筛选语句"
+  },
+  "websitesTab": {
+    "message": "网站"
+  },
+  "noSiteStatsYet": {
+    "message": "暂无网站使用统计"
+  },
+  "burnedAliasesSummary": {
+    "message": "有 $COUNT$ 个别名已标记为停用",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "加密导出"
+  },
+  "toastEncryptedExported": {
+    "message": "已导出加密备份"
+  },
+  "passphraseActionFailed": {
+    "message": "无法加密备份"
+  },
+  "incorrectPassphraseError": {
+    "message": "密码错误或备份文件已损坏"
+  },
+  "passphraseRequiredError": {
+    "message": "请输入密码"
+  },
+  "passphraseMismatchError": {
+    "message": "两次输入的密码不一致"
+  },
+  "encryptBackupTitle": {
+    "message": "加密备份"
+  },
+  "decryptBackupTitle": {
+    "message": "解锁加密备份"
+  },
+  "encryptBackupDescription": {
+    "message": "本地使用 AES-256-GCM 加密。请牢记此密码以便日后恢复。"
+  },
+  "decryptBackupDescription": {
+    "message": "请输入导出此加密备份时设置的密码。"
+  },
+  "passphrasePlaceholder": {
+    "message": "密码"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "确认密码"
+  },
+  "unlockBackup": {
+    "message": "解锁"
   }
 }

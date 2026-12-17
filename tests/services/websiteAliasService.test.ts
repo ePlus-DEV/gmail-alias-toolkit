@@ -58,9 +58,8 @@ function getMockAccountStorageKey(email: string, suffix: string): string {
 async function createPopupUtilsMock(
   importOriginal: ImportOriginal,
 ): Promise<typeof import("../../entrypoints/popup/utils")> {
-  const original = await importOriginal<
-    typeof import("../../entrypoints/popup/utils")
-  >();
+  const original =
+    await importOriginal<typeof import("../../entrypoints/popup/utils")>();
 
   return {
     ...original,
@@ -238,9 +237,7 @@ describe("websiteAliasService", () => {
         "https://github.com",
       );
 
-      expect(suggestions).toContain(
-        "nguyen.minh.hoang+github@rivercrane.vn",
-      );
+      expect(suggestions).toContain("nguyen.minh.hoang+github@rivercrane.vn");
       for (const suggestion of suggestions) {
         expect(suggestion).toMatch(/@rivercrane\.vn$/);
       }
@@ -338,6 +335,39 @@ describe("websiteAliasService", () => {
       "preserves the selected Google Workspace domain",
       assertWorkspaceDomainIsPreserved,
     );
+
+    it("deduplicates short-domain suggestions and avoids trailing dots", async () => {
+      const shortSuggestions = await generateSuggestionsForWebsite(
+        testEmail,
+        "https://x.com",
+      );
+      expect(new Set(shortSuggestions).size).toBe(shortSuggestions.length);
+
+      const dottedSubdomain = await generateSuggestionsForWebsite(
+        testEmail,
+        "https://ai.github.com",
+      );
+      expect(dottedSubdomain.some((s) => s.includes(".@"))).toBe(false);
+    });
+
+    it("prioritizes matching website rules when generating suggestions", async () => {
+      mockStorageData.website_rules = [
+        {
+          site: "github.com",
+          tag: "dev-oss",
+          accountEmail: "work@company.com",
+          mode: "reuse",
+          updatedAt: 100,
+        },
+      ];
+
+      const suggestions = await generateSuggestionsForWebsite(
+        testEmail,
+        "https://github.com/ePlus-DEV",
+      );
+
+      expect(suggestions[0]).toBe("work+dev-oss@company.com");
+    });
   });
 
   describe("clearWebsiteAliasMap", () => {

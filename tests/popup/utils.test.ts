@@ -5,6 +5,8 @@ import {
   isAliasForAccount,
   filterAliasesForAccount,
   generateAlias,
+  generateRandomAliases,
+  MAX_RANDOM_ALIASES,
   generateRandomString,
   validateEmail,
   generateDotVariations,
@@ -160,6 +162,102 @@ describe("generateAlias", () => {
       "user+private-mail-abc1@gmail.com",
     );
   });
+
+  it("trims surrounding whitespace from tags", () => {
+    expect(generateAlias("user@gmail.com", " shopping ")).toBe(
+      "user+shopping@gmail.com",
+    );
+  });
+
+  it("rejects an empty tag", () => {
+    expect(generateAlias("user@gmail.com", "   ")).toBeNull();
+  });
+
+  it("rejects tags containing whitespace", () => {
+    expect(generateAlias("user@gmail.com", "project alpha")).toBeNull();
+  });
+
+  it("rejects tags containing an @ sign", () => {
+    expect(generateAlias("user@gmail.com", "shop@example.com")).toBeNull();
+  });
+
+  it("rejects a base email without a routable domain", () => {
+    expect(generateAlias("user@localhost", "tag")).toBeNull();
+  });
+
+  it.each([
+    "a\x00b",
+    "a\x01b",
+    "a\x1fb",
+    "a\x7fb",
+    "a\tb",
+    "a\nb",
+    "a\rb",
+    "a\\b",
+    "a,b",
+    "a..b",
+    "a.",
+  ])("rejects malformed tag %j", (tag) => {
+    expect(generateAlias("user@gmail.com", tag)).toBeNull();
+  });
+
+  it.each([
+    "user@.",
+    "user@.com",
+    "user@gmail.",
+    "user@gmail..com",
+    "user@g mail.com",
+    "user@-mail.com",
+    "user@mail-.com",
+    `user@${"a".repeat(64)}.com`,
+    "a b@gmail.com",
+    "a..b@gmail.com",
+    "a\x00b@gmail.com",
+  ])("rejects malformed mailbox %j consistently", (email) => {
+    expect(validateEmail(email).isValid).toBe(false);
+    expect(generateAlias(email, "work")).toBeNull();
+    expect(generateRandomAliases(email, "words", 3)).toEqual([]);
+  });
+
+  it("keeps Unicode tags and dotted, hyphenated domains", () => {
+    expect(generateAlias("first.last@my-mail.co.uk", " thư.123_s ")).toBe(
+      "first.last+thư.123_s@my-mail.co.uk",
+    );
+  });
+});
+
+describe("generateRandomAliases", () => {
+  it.each(["private-mail", "words", "alphanumeric", "timestamp"] as const)(
+    "generates the requested batch for %s",
+    (format) => {
+      const aliases = generateRandomAliases(" user@gmail.com ", format, 20);
+      expect(aliases).toHaveLength(20);
+      for (const alias of aliases) {
+        expect(alias).toMatch(/^user\+[a-z0-9-]+@gmail\.com$/);
+        expect(validateEmail(alias).isValid).toBe(true);
+      }
+    },
+  );
+
+  it("uses a single timestamp for consecutive aliases", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(35);
+    try {
+      const aliases = generateRandomAliases("user@gmail.com", "timestamp", 2);
+      expect(clock).toHaveBeenCalledTimes(1);
+      expect(aliases).toEqual(["user+z@gmail.com", "user+10@gmail.com"]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each([0, -1, 1.5, Infinity, NaN, MAX_RANDOM_ALIASES + 1])(
+    "rejects invalid batch size %s",
+    (count) => {
+      expect(
+        generateRandomAliases("user@gmail.com", "timestamp", count),
+      ).toEqual([]);
+    },
+  );
 });
 
 // ─── generateRandomString ────────────────────────────────────────────────────

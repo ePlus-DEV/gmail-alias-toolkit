@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "User guide"
+  },
+  "addSiteRule": {
+    "message": "+ Add Site Rule"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Add a note (e.g., billing, promo signup)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Detected active website"
+  },
+  "deleteSiteRule": {
+    "message": "Delete site rule"
+  },
+  "editNote": {
+    "message": "Edit note"
+  },
+  "editSiteRule": {
+    "message": "Edit site rule"
+  },
+  "fillOnPage": {
+    "message": "Fill on page"
+  },
+  "filled": {
+    "message": "Filled"
+  },
+  "generateAndFill": {
+    "message": "Generate & Fill"
+  },
+  "importMerge": {
+    "message": "Merge"
+  },
+  "importPreviewFullNote": {
+    "message": "Choose whether to merge this backup with existing data or replace it."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Legacy settings file detected. Settings and presets will be restored."
+  },
+  "importPreviewTitle": {
+    "message": "Import Preview"
+  },
+  "importReplace": {
+    "message": "Replace"
+  },
+  "keyboardShortcuts": {
+    "message": "Keyboard Shortcuts"
+  },
+  "mainAccountLabel": {
+    "message": "Main Account:"
+  },
+  "noSiteRules": {
+    "message": "No site rules yet"
+  },
+  "noteForAlias": {
+    "message": "Note for $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Preview:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Previously used on this site"
+  },
+  "removePreset": {
+    "message": "Remove preset"
+  },
+  "ruleActiveAccount": {
+    "message": "Active account"
+  },
+  "ruleModeNew": {
+    "message": "Always new"
+  },
+  "ruleModeReuse": {
+    "message": "Reuse previous"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Site (e.g., github.com)"
+  },
+  "saveNote": {
+    "message": "Save Note"
+  },
+  "saveRule": {
+    "message": "Save Rule"
+  },
+  "saveSiteRule": {
+    "message": "Save site rule"
+  },
+  "shortcutCloseModal": {
+    "message": "Close settings or modal"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Anywhere"
+  },
+  "shortcutContextCustomTag": {
+    "message": "In custom tag input"
+  },
+  "shortcutContextModal": {
+    "message": "In settings or QR modal"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Generate alias with custom tag"
+  },
+  "shortcutOpenSettings": {
+    "message": "Open settings"
+  },
+  "siteRuleForHost": {
+    "message": "Rule for $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Month"
+  },
+  "timelineToday": {
+    "message": "Today"
+  },
+  "timelineWeek": {
+    "message": "Week"
+  },
+  "toastCopiedNoField": {
+    "message": "Copied $EMAIL$ (no email field on page)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "Filled $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Note saved"
+  },
+  "toastRuleDeleted": {
+    "message": "Site rule deleted"
+  },
+  "toastRuleSaved": {
+    "message": "Site rule saved"
+  },
+  "websiteRules": {
+    "message": "Website Alias Rules"
+  },
+  "websiteRulesDescription": {
+    "message": "Set a preferred tag, account, and reuse behavior for specific domains."
+  },
+  "commandGenerateAndFill": {
+    "message": "Generate and fill an alias for the current website"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Generate & fill website alias"
+  },
+  "shortcutContextWebpage": {
+    "message": "On any webpage email field"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Rule tag suffix"
+  },
+  "suggestRulePrompt": {
+    "message": "Save +$TAG$ as rule for $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Active"
+  },
+  "statusArchived": {
+    "message": "Archived"
+  },
+  "statusBurned": {
+    "message": "Burned"
+  },
+  "allStatuses": {
+    "message": "All statuses"
+  },
+  "copyGmailFilter": {
+    "message": "Copy Gmail filter"
+  },
+  "toastStatusUpdated": {
+    "message": "Alias status updated"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Copied Gmail filter query"
+  },
+  "websitesTab": {
+    "message": "Websites"
+  },
+  "noSiteStatsYet": {
+    "message": "No website usage recorded yet"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias(es) marked as burned",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Export Encrypted"
+  },
+  "toastEncryptedExported": {
+    "message": "Encrypted backup exported"
+  },
+  "passphraseActionFailed": {
+    "message": "Could not encrypt backup"
+  },
+  "incorrectPassphraseError": {
+    "message": "Incorrect passphrase or corrupted backup"
+  },
+  "passphraseRequiredError": {
+    "message": "Please enter a passphrase"
+  },
+  "passphraseMismatchError": {
+    "message": "Passphrases do not match"
+  },
+  "encryptBackupTitle": {
+    "message": "Encrypt Backup"
+  },
+  "decryptBackupTitle": {
+    "message": "Unlock Encrypted Backup"
+  },
+  "encryptBackupDescription": {
+    "message": "Protected locally with AES-256-GCM. Remember this passphrase to restore later."
+  },
+  "decryptBackupDescription": {
+    "message": "Enter the passphrase used when this encrypted backup was exported."
+  },
+  "passphrasePlaceholder": {
+    "message": "Passphrase"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Confirm passphrase"
+  },
+  "unlockBackup": {
+    "message": "Unlock"
   }
 }

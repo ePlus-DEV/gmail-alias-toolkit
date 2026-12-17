@@ -1,36 +1,43 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "./Button";
 import Input from "./Input";
 import { Checkbox } from "src/components/motion/checkbox";
 import { Tooltip } from "src/components/motion/tooltip";
-import { Copy, Dices, Info, Zap } from "lucide-react";
-import { getDotVariationCandidates } from "../utils";
+import { Copy, Dices, Info, Send, Zap } from "lucide-react";
+import { getDotVariationCandidates, isGmailDomain } from "../utils";
 import { t } from "../../../lib/i18n";
 
 interface GmailTricksProps {
   baseEmail: string;
   onCopy: (email: string) => void;
+  canFillActiveTab?: boolean;
+  onFillAlias?: (email: string) => Promise<boolean>;
 }
 
 /** Panel that generates Gmail trick variations (dots, plus tags, googlemail, combos) for the base email. */
-export default function GmailTricks({ baseEmail, onCopy }: GmailTricksProps) {
+export default function GmailTricks({
+  baseEmail,
+  onCopy,
+  canFillActiveTab,
+  onFillAlias,
+}: GmailTricksProps) {
   const [selectedTrick, setSelectedTrick] = useState<
     "dot" | "googlemail" | "nodots" | "combo" | "plus" | "dotplus"
   >("dot");
   const [tricksCount, setTricksCount] = useState(10);
+  const [countDraft, setCountDraft] = useState("10");
   const [generatedTricks, setGeneratedTricks] = useState<string[]>([]);
   const [randomizeDots, setRandomizeDots] = useState(false);
 
+  useEffect(() => {
+    setCountDraft(String(tricksCount));
+  }, [tricksCount]);
+
   /** Combines dot variations with common plus tags, capped at `count` results. */
   const generateCombinations = (count = 10): string[] => {
-    if (!baseEmail.includes("@")) return [];
+    if (!baseEmail.includes("@") || !isGmailDomain(baseEmail)) return [];
 
     const [username, domain] = baseEmail.split("@");
-    const normalizedDomain = domain.toLowerCase();
-    const isGmail =
-      normalizedDomain === "gmail.com" || normalizedDomain === "googlemail.com";
-    if (!isGmail) return [];
-
     const combinations: string[] = [];
     const dotVariations = getDotVariationCandidates(
       username,
@@ -38,7 +45,6 @@ export default function GmailTricks({ baseEmail, onCopy }: GmailTricksProps) {
       randomizeDots,
     );
 
-    // Dot + common tags
     const commonTags = [
       "newsletter",
       "shop",
@@ -57,7 +63,7 @@ export default function GmailTricks({ baseEmail, onCopy }: GmailTricksProps) {
       });
     });
 
-    return combinations.slice(0, count);
+    return [...new Set(combinations)].slice(0, count);
   };
 
   /** Generates plus-tag aliases from a list of common tags, capped at `count` results. */
@@ -129,44 +135,47 @@ export default function GmailTricks({ baseEmail, onCopy }: GmailTricksProps) {
       });
     });
 
-    return results.slice(0, count);
+    return [...new Set(results)].slice(0, count);
   };
 
   /** Generates variations for the currently selected trick and copies the first result. */
   const generateTricksVariations = () => {
     if (!baseEmail.includes("@")) return;
 
-    // Clear previous results first to force re-render
-    setGeneratedTricks([]);
-
+    const safeCount = Math.min(100, Math.max(1, tricksCount));
     const [username, domain] = baseEmail.split("@");
+    const isGmail = isGmailDomain(baseEmail);
     let results: string[] = [];
 
     switch (selectedTrick) {
       case "dot":
         results = getDotVariationCandidates(
           username,
-          tricksCount,
+          safeCount,
           randomizeDots,
         ).map((u) => `${u}@${domain}`);
         break;
       case "googlemail": {
-        const altDomain =
-          domain.toLowerCase() === "gmail.com" ? "googlemail.com" : "gmail.com";
+        const altDomain = isGmail
+          ? domain.toLowerCase() === "gmail.com"
+            ? "googlemail.com"
+            : "gmail.com"
+          : domain;
         results = getDotVariationCandidates(
           username,
-          tricksCount,
+          safeCount,
           randomizeDots,
         ).map((u) => `${u}@${altDomain}`);
         break;
       }
       case "nodots": {
         const noDots = username.replace(/\./g, "");
-        const noDotResults = [
-          `${noDots}@${domain}`,
-          `${noDots}@${domain === "gmail.com" ? "googlemail.com" : "gmail.com"}`,
-        ];
-        // Generate with plus tags too
+        const noDotResults = [`${noDots}@${domain}`];
+        if (isGmail) {
+          noDotResults.push(
+            `${noDots}@${domain.toLowerCase() === "gmail.com" ? "googlemail.com" : "gmail.com"}`,
+          );
+        }
         const tags = [
           "work",
           "shop",
@@ -180,29 +189,27 @@ export default function GmailTricks({ baseEmail, onCopy }: GmailTricksProps) {
         tags.forEach((tag) => {
           noDotResults.push(`${noDots}+${tag}@${domain}`);
         });
-        results = noDotResults.slice(0, tricksCount);
+        results = [...new Set(noDotResults)].slice(0, safeCount);
         break;
       }
       case "plus":
-        results = generatePlusVariations(tricksCount);
+        results = generatePlusVariations(safeCount);
         break;
       case "dotplus":
-        results = generateDotPlusVariations(tricksCount);
+        results = generateDotPlusVariations(safeCount);
         break;
       case "combo":
-        results = generateCombinations(tricksCount);
+        results = generateCombinations(safeCount);
         break;
       default:
         break;
     }
 
-    // Use setTimeout to ensure state update triggers re-render
-    setTimeout(() => {
-      setGeneratedTricks(results);
-      if (results.length > 0) {
-        onCopy(results[0]);
-      }
-    }, 0);
+    const uniqueResults = [...new Set(results)];
+    setGeneratedTricks(uniqueResults);
+    if (uniqueResults.length > 0) {
+      onCopy(uniqueResults[0]);
+    }
   };
 
   /** Builds the visual state classes for each Gmail trick selector. */
@@ -272,10 +279,23 @@ export default function GmailTricks({ baseEmail, onCopy }: GmailTricksProps) {
           <Input
             type="number"
             min="1"
-            value={String(tricksCount)}
-            onChange={(value) =>
-              setTricksCount(Math.max(1, parseInt(value) || 10))
-            }
+            max="100"
+            value={countDraft}
+            onChange={(value) => {
+              setCountDraft(value);
+              const parsed = Number.parseInt(value, 10);
+              if (Number.isFinite(parsed) && parsed >= 1) {
+                setTricksCount(Math.min(100, parsed));
+              }
+            }}
+            onBlur={() => {
+              const parsed = Number.parseInt(countDraft, 10);
+              const clamped = Number.isFinite(parsed)
+                ? Math.min(100, Math.max(1, parsed))
+                : 10;
+              setTricksCount(clamped);
+              setCountDraft(String(clamped));
+            }}
             className="w-20"
           />
         </div>
@@ -334,11 +354,24 @@ export default function GmailTricks({ baseEmail, onCopy }: GmailTricksProps) {
             {generatedTricks.map((email) => (
               <div
                 key={email}
-                className="flex items-center gap-2 px-3 py-2.5 border-b border-border dark:border-border last:border-b-0 hover:bg-muted/40 dark:hover:bg-muted/50 transition-colors"
+                className="flex items-center gap-1 px-3 py-2 border-b border-border dark:border-border last:border-b-0 hover:bg-muted/40 dark:hover:bg-muted/50 transition-colors"
               >
                 <div className="flex-1 font-mono text-xs text-foreground truncate">
                   {email}
                 </div>
+                {canFillActiveTab && onFillAlias && (
+                  <Tooltip content={t("fillOnPage")}>
+                    <Button
+                      onClick={() => onFillAlias(email)}
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 flex-shrink-0 rounded-lg p-0 text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+                      aria-label={t("fillOnPage")}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                    </Button>
+                  </Tooltip>
+                )}
                 <Tooltip content={t("copy")}>
                   <Button
                     onClick={() => onCopy(email)}

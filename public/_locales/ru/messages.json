@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "Руководство пользователя"
+  },
+  "addSiteRule": {
+    "message": "+ Добавить правило сайта"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Добавить заметку (напр., оплата, промо)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Активный сайт"
+  },
+  "deleteSiteRule": {
+    "message": "Удалить правило сайта"
+  },
+  "editNote": {
+    "message": "Изменить заметку"
+  },
+  "editSiteRule": {
+    "message": "Изменить правило сайта"
+  },
+  "fillOnPage": {
+    "message": "Заполнить на странице"
+  },
+  "filled": {
+    "message": "Заполнено"
+  },
+  "generateAndFill": {
+    "message": "Создать и заполнить"
+  },
+  "importMerge": {
+    "message": "Объединить"
+  },
+  "importPreviewFullNote": {
+    "message": "Выберите, объединить эту резервную копию с текущими данными или заменить их."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Обнаружен старый файл настроек. Будут восстановлены настройки и шаблоны."
+  },
+  "importPreviewTitle": {
+    "message": "Предпросмотр импорта"
+  },
+  "importReplace": {
+    "message": "Заменить"
+  },
+  "keyboardShortcuts": {
+    "message": "Горячие клавиши"
+  },
+  "mainAccountLabel": {
+    "message": "Основной аккаунт:"
+  },
+  "noSiteRules": {
+    "message": "Правил для сайтов пока нет"
+  },
+  "noteForAlias": {
+    "message": "Заметка для $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Предпросмотр:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Ранее использовался на этом сайте"
+  },
+  "removePreset": {
+    "message": "Удалить шаблон"
+  },
+  "ruleActiveAccount": {
+    "message": "Активный аккаунт"
+  },
+  "ruleModeNew": {
+    "message": "Всегда новый"
+  },
+  "ruleModeReuse": {
+    "message": "Повторять прежний"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Сайт (напр., github.com)"
+  },
+  "saveNote": {
+    "message": "Сохранить заметку"
+  },
+  "saveRule": {
+    "message": "Сохранить правило"
+  },
+  "saveSiteRule": {
+    "message": "Сохранить правило сайта"
+  },
+  "shortcutCloseModal": {
+    "message": "Закрыть настройки или окно"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Где угодно"
+  },
+  "shortcutContextCustomTag": {
+    "message": "В поле своего тега"
+  },
+  "shortcutContextModal": {
+    "message": "В настройках или окне QR"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Создать псевдоним со своим тегом"
+  },
+  "shortcutOpenSettings": {
+    "message": "Открыть настройки"
+  },
+  "siteRuleForHost": {
+    "message": "Правило для $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Месяц"
+  },
+  "timelineToday": {
+    "message": "Сегодня"
+  },
+  "timelineWeek": {
+    "message": "Неделя"
+  },
+  "toastCopiedNoField": {
+    "message": "Скопирован $EMAIL$ (поле email не найдено)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "Заполнен $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Заметка сохранена"
+  },
+  "toastRuleDeleted": {
+    "message": "Правило сайта удалено"
+  },
+  "toastRuleSaved": {
+    "message": "Правило сайта сохранено"
+  },
+  "websiteRules": {
+    "message": "Правила для сайтов"
+  },
+  "websiteRulesDescription": {
+    "message": "Настройте тег, аккаунт и режим повторного использования для доменов."
+  },
+  "commandGenerateAndFill": {
+    "message": "Создать и вставить псевдоним для текущего сайта"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Создать и вставить псевдоним сайта"
+  },
+  "shortcutContextWebpage": {
+    "message": "В любом поле email на странице"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Суффикс тега правила"
+  },
+  "suggestRulePrompt": {
+    "message": "Сохранить +$TAG$ как правило для $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Активен"
+  },
+  "statusArchived": {
+    "message": "В архиве"
+  },
+  "statusBurned": {
+    "message": "Заблокирован"
+  },
+  "allStatuses": {
+    "message": "Все статусы"
+  },
+  "copyGmailFilter": {
+    "message": "Копировать фильтр Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Статус псевдонима обновлён"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Фильтр Gmail скопирован"
+  },
+  "websitesTab": {
+    "message": "Сайты"
+  },
+  "noSiteStatsYet": {
+    "message": "Статистика по сайтам пока отсутствует"
+  },
+  "burnedAliasesSummary": {
+    "message": "Заблокировано псевдонимов: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Зашифрованный экспорт"
+  },
+  "toastEncryptedExported": {
+    "message": "Зашифрованная резервная копия экспортирована"
+  },
+  "passphraseActionFailed": {
+    "message": "Не удалось зашифровать копию"
+  },
+  "incorrectPassphraseError": {
+    "message": "Неверный пароль или повреждённый файл"
+  },
+  "passphraseRequiredError": {
+    "message": "Введите пароль"
+  },
+  "passphraseMismatchError": {
+    "message": "Пароли не совпадают"
+  },
+  "encryptBackupTitle": {
+    "message": "Зашифровать копию"
+  },
+  "decryptBackupTitle": {
+    "message": "Расшифровать резервную копию"
+  },
+  "encryptBackupDescription": {
+    "message": "Защищено локально AES-256-GCM. Запомните пароль для восстановления."
+  },
+  "decryptBackupDescription": {
+    "message": "Введите пароль, использованный при экспорте этой копии."
+  },
+  "passphrasePlaceholder": {
+    "message": "Пароль"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Подтвердите пароль"
+  },
+  "unlockBackup": {
+    "message": "Разблокировать"
   }
 }

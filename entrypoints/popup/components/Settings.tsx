@@ -1,10 +1,11 @@
 // skipcq: JS-0415 - Settings sections keep related controls inline for readability in a constrained popup.
-import { useState, useEffect, useCallback } from "react";
-import { CircleHelp } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { CircleHelp, Globe, Lock, Trash2 } from "lucide-react";
 import Toggle from "./Toggle";
 import Button from "./Button";
 import Input from "./Input";
 import DisabledInlineSitesPanel from "./DisabledInlineSitesPanel";
+import KeyboardShortcuts from "./KeyboardShortcuts";
 import {
   Select,
   SelectContent,
@@ -16,7 +17,7 @@ import { RadioGroup, RadioGroupItem } from "src/components/motion/radio";
 import { Tooltip } from "src/components/motion/tooltip";
 import { BouncyAccordion } from "src/components/motion/bouncy-accordion";
 import { AnimatedBadge } from "src/components/motion/animated-badge";
-import { getAccountStorageKey, validateEmail } from "../utils";
+import { getAccountStorageKey, sanitizeTag, validateEmail } from "../utils";
 import { t } from "../../../lib/i18n";
 import { APP_VERSION } from "src/version";
 import {
@@ -24,6 +25,33 @@ import {
   parseDisabledInlineSites,
 } from "src/utils/inlineSiteSettings";
 import { openUserGuide } from "src/utils/externalLinks";
+import {
+  deleteWebsiteRule,
+  extractRuleSiteKey,
+  getWebsiteRules,
+  saveWebsiteRule,
+  WEBSITE_RULES_KEY,
+  type WebsiteRule,
+  type WebsiteRuleFormat,
+  type WebsiteRuleMode,
+} from "src/services/siteRulesService";
+import {
+  applyBackupImport,
+  DEFAULT_APP_SETTINGS,
+  exportFullBackup,
+  parseBackupFile,
+  sanitizeAppSettings,
+  type AppSettings,
+  type CustomPreset,
+  type EmailAccount,
+  type ParsedBackup,
+} from "src/services/backupService";
+import {
+  decryptBackupEnvelope,
+  encryptBackupPayload,
+  parseEncryptedBackupText,
+  type EncryptedBackupEnvelope,
+} from "src/services/encryptedBackupService";
 import {
   CHANGELOG,
   type ChangelogChange,
@@ -36,28 +64,6 @@ interface SettingsProps {
   onClearHistory: () => void;
 }
 
-interface CustomPreset {
-  id: string;
-  label: string;
-  tag: string;
-}
-
-interface EmailAccount {
-  id: string;
-  email: string;
-  label: string;
-  isActive: boolean;
-}
-
-interface AppSettings {
-  customPresets: CustomPreset[];
-  maxHistory: number;
-  theme: "light" | "dark" | "auto";
-  showNotifications: boolean;
-  badgeDisplay: "none" | "total" | "today" | "week" | "all-time";
-  randomFormat: "private-mail" | "alphanumeric" | "words" | "timestamp";
-}
-
 interface ConfirmationRequest {
   title: string;
   message: string;
@@ -66,15 +72,7 @@ interface ConfirmationRequest {
   resolve: (confirmed: boolean) => void;
 }
 
-const DEFAULT_SETTINGS: AppSettings = {
-  customPresets: [],
-  maxHistory: 20,
-  theme: "light",
-  showNotifications: true,
-  badgeDisplay: "all-time",
-  randomFormat: "private-mail",
-};
-
+const DEFAULT_SETTINGS: AppSettings = DEFAULT_APP_SETTINGS;
 const TOAST_DURATION = 2000;
 
 interface SettingsPanelProps {
@@ -124,11 +122,11 @@ function BadgeCounterField({ settings, saveSettings }: SettingsPanelProps) {
 function BadgeCounterOptions() {
   return (
     <SelectContent>
-      <SelectItem value="none">None (Hidden)</SelectItem>
-      <SelectItem value="total">Total in History</SelectItem>
-      <SelectItem value="all-time">Total Generated (All Time)</SelectItem>
-      <SelectItem value="today">Created Today</SelectItem>
-      <SelectItem value="week">This Week</SelectItem>
+      <SelectItem value="none">{t("badgeNone")}</SelectItem>
+      <SelectItem value="total">{t("badgeTotal")}</SelectItem>
+      <SelectItem value="all-time">{t("badgeAllTime")}</SelectItem>
+      <SelectItem value="today">{t("badgeToday")}</SelectItem>
+      <SelectItem value="week">{t("badgeWeek")}</SelectItem>
     </SelectContent>
   );
 }
@@ -199,14 +197,12 @@ function RandomAliasFormatField({
 function RandomAliasFormatOptions() {
   return (
     <SelectContent>
-      <SelectItem value="private-mail">
-        Private Mail (e.g., private-mail-q2ga)
-      </SelectItem>
+      <SelectItem value="private-mail">{t("privateMailFormat")}</SelectItem>
       <SelectItem value="alphanumeric">
-        Random Characters (e.g., abc123xy)
+        {t("randomCharactersFormat")}
       </SelectItem>
-      <SelectItem value="words">Random Words (e.g., happy-fox-42)</SelectItem>
-      <SelectItem value="timestamp">Timestamp (e.g., lk9x2m3n)</SelectItem>
+      <SelectItem value="words">{t("randomWordsFormat")}</SelectItem>
+      <SelectItem value="timestamp">{t("timestampFormat")}</SelectItem>
     </SelectContent>
   );
 }
@@ -237,12 +233,305 @@ function AutoSaveLimitField({ settings, saveSettings }: SettingsPanelProps) {
 function AutoSaveLimitOptions() {
   return (
     <SelectContent>
-      <SelectItem value="20">20 aliases</SelectItem>
-      <SelectItem value="50">50 aliases</SelectItem>
-      <SelectItem value="100">100 aliases</SelectItem>
-      <SelectItem value="200">200 aliases</SelectItem>
-      <SelectItem value="500">500 aliases</SelectItem>
+      <SelectItem value="20">{t("aliasesLimit", "20")}</SelectItem>
+      <SelectItem value="50">{t("aliasesLimit", "50")}</SelectItem>
+      <SelectItem value="100">{t("aliasesLimit", "100")}</SelectItem>
+      <SelectItem value="200">{t("aliasesLimit", "200")}</SelectItem>
+      <SelectItem value="500">{t("aliasesLimit", "500")}</SelectItem>
     </SelectContent>
+  );
+}
+
+interface WebsiteRulesPanelProps {
+  rules: WebsiteRule[];
+  accounts: EmailAccount[];
+  onSaveRule: (input: {
+    site: string;
+    tag: string;
+    accountEmail?: string;
+    mode: WebsiteRuleMode;
+    randomFormat?: WebsiteRuleFormat;
+  }) => Promise<void>;
+  onDeleteRule: (site: string) => Promise<void>;
+}
+
+interface WebsiteRuleFormProps {
+  siteInput: string;
+  tagInput: string;
+  accountEmail: string;
+  mode: WebsiteRuleMode;
+  randomFormat: WebsiteRuleFormat;
+  validSite: string | null;
+  validTag: string;
+  accounts: EmailAccount[];
+  onSiteChange: (value: string) => void;
+  onTagChange: (value: string) => void;
+  onAccountChange: (value: string) => void;
+  onModeChange: (value: WebsiteRuleMode) => void;
+  onFormatChange: (value: WebsiteRuleFormat) => void;
+  onSubmit: () => void;
+}
+
+/** Account selector dropdown for configuring a website rule's target account. */
+function WebsiteRuleAccountSelect({
+  accountEmail,
+  accounts,
+  onAccountChange,
+}: {
+  accountEmail: string;
+  accounts: EmailAccount[];
+  onAccountChange: (value: string) => void;
+}) {
+  return (
+    <Select value={accountEmail} onValueChange={onAccountChange}>
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__active__">{t("ruleActiveAccount")}</SelectItem>
+        {accounts.map((acc) => (
+          <SelectItem key={acc.id} value={acc.email}>
+            {acc.label ? `${acc.label} (${acc.email})` : acc.email}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Reuse mode selector dropdown for a website alias rule. */
+function WebsiteRuleModeSelect({
+  mode,
+  onModeChange,
+}: {
+  mode: WebsiteRuleMode;
+  onModeChange: (value: WebsiteRuleMode) => void;
+}) {
+  return (
+    <Select
+      value={mode}
+      onValueChange={(value) => onModeChange(value as WebsiteRuleMode)}
+    >
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="reuse">{t("ruleModeReuse")}</SelectItem>
+        <SelectItem value="new">{t("ruleModeNew")}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Alias format selector used when a website rule always generates new aliases. */
+function WebsiteRuleFormatSelect({
+  randomFormat,
+  onFormatChange,
+}: {
+  randomFormat: WebsiteRuleFormat;
+  onFormatChange: (value: WebsiteRuleFormat) => void;
+}) {
+  return (
+    <Select
+      value={randomFormat}
+      onValueChange={(value) => onFormatChange(value as WebsiteRuleFormat)}
+    >
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="tag">{t("ruleFormatTagSuffix")}</SelectItem>
+        <SelectItem value="private-mail">{t("privateMailFormat")}</SelectItem>
+        <SelectItem value="words">{t("randomWordsFormat")}</SelectItem>
+        <SelectItem value="alphanumeric">
+          {t("randomCharactersFormat")}
+        </SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Form controls for adding or updating a website alias rule. */
+function WebsiteRuleForm({
+  siteInput,
+  tagInput,
+  accountEmail,
+  mode,
+  randomFormat,
+  validSite,
+  validTag,
+  accounts,
+  onSiteChange,
+  onTagChange,
+  onAccountChange,
+  onModeChange,
+  onFormatChange,
+  onSubmit,
+}: WebsiteRuleFormProps) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <Input
+          type="text"
+          value={siteInput}
+          onChange={onSiteChange}
+          placeholder={t("ruleSitePlaceholder")}
+          className="min-w-0"
+        />
+        <Input
+          type="text"
+          value={tagInput}
+          onChange={onTagChange}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              onSubmit();
+            }
+          }}
+          placeholder={t("tag")}
+          className="min-w-0"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <WebsiteRuleAccountSelect
+          accountEmail={accountEmail}
+          accounts={accounts}
+          onAccountChange={onAccountChange}
+        />
+        <WebsiteRuleModeSelect mode={mode} onModeChange={onModeChange} />
+      </div>
+
+      {mode === "new" && (
+        <WebsiteRuleFormatSelect
+          randomFormat={randomFormat}
+          onFormatChange={onFormatChange}
+        />
+      )}
+
+      <Button
+        variant="ghost"
+        onClick={onSubmit}
+        disabled={!validSite || !validTag}
+        size="sm"
+        fullWidth
+        className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground"
+      >
+        {t("addSiteRule")}
+      </Button>
+    </div>
+  );
+}
+
+interface WebsiteRuleRowProps {
+  rule: WebsiteRule;
+  onDeleteRule: (site: string) => Promise<void>;
+}
+
+/** Single saved website alias rule row with delete action. */
+function WebsiteRuleRow({ rule, onDeleteRule }: WebsiteRuleRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/45 px-3 py-2">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="truncate font-semibold text-foreground">
+            {rule.site}
+          </span>
+          <span className="shrink-0 font-mono text-primary">+{rule.tag}</span>
+        </div>
+        <div className="truncate text-[10px] text-muted-foreground">
+          {rule.accountEmail || t("ruleActiveAccount")} ·{" "}
+          {rule.mode === "new" ? t("ruleModeNew") : t("ruleModeReuse")}
+        </div>
+      </div>
+      <Tooltip content={t("deleteSiteRule")} side="left">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => {
+            onDeleteRule(rule.site);
+          }}
+          className="h-7 w-7 shrink-0 rounded-full text-destructive hover:bg-destructive/10"
+          aria-label={`${t("deleteSiteRule")}: ${rule.site}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
+/** Manages per-website tag, account, and reuse rules inside Settings. */
+function WebsiteRulesPanel({
+  rules,
+  accounts,
+  onSaveRule,
+  onDeleteRule,
+}: WebsiteRulesPanelProps) {
+  const [siteInput, setSiteInput] = useState("");
+  const [tagInput, setTagInput] = useState("");
+  const [accountEmail, setAccountEmail] = useState("__active__");
+  const [mode, setMode] = useState<WebsiteRuleMode>("reuse");
+  const [randomFormat, setRandomFormat] = useState<WebsiteRuleFormat>("tag");
+
+  const validSite = extractRuleSiteKey(siteInput);
+  const validTag = sanitizeTag(tagInput);
+
+  /** Submits a new or updated website rule and clears inputs. */
+  const handleSubmit = async () => {
+    if (!validSite || !validTag) return;
+    await onSaveRule({
+      site: validSite,
+      tag: validTag,
+      accountEmail: accountEmail === "__active__" ? undefined : accountEmail,
+      mode,
+      ...(mode === "new" && randomFormat !== "tag" ? { randomFormat } : {}),
+    });
+    setSiteInput("");
+    setTagInput("");
+    setAccountEmail("__active__");
+    setMode("reuse");
+    setRandomFormat("tag");
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        {t("websiteRulesDescription")}
+      </p>
+
+      <WebsiteRuleForm
+        siteInput={siteInput}
+        tagInput={tagInput}
+        accountEmail={accountEmail}
+        mode={mode}
+        randomFormat={randomFormat}
+        validSite={validSite}
+        validTag={validTag}
+        accounts={accounts}
+        onSiteChange={setSiteInput}
+        onTagChange={setTagInput}
+        onAccountChange={setAccountEmail}
+        onModeChange={setMode}
+        onFormatChange={setRandomFormat}
+        onSubmit={handleSubmit}
+      />
+
+      {rules.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
+          {t("noSiteRules")}
+        </p>
+      ) : (
+        <div className="max-h-36 space-y-1.5 overflow-y-auto border-t border-border pt-2.5">
+          {rules.map((rule) => (
+            <WebsiteRuleRow
+              key={rule.site}
+              rule={rule}
+              onDeleteRule={onDeleteRule}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -300,6 +589,9 @@ function AddAccountCard({
             type="text"
             value={newAccountLabel}
             onChange={setNewAccountLabel}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleAddAccount();
+            }}
             placeholder={t("accountLabelPlaceholder")}
           />
           <Button
@@ -349,12 +641,12 @@ function AddAccountFormHeader({ onClose }: { onClose: () => void }) {
       <h4 className="text-sm font-bold text-foreground">
         {t("addNewAccountTitle")}
       </h4>
-      <Tooltip content="Close" side="left">
+      <Tooltip content={t("close")} side="left">
         <Button
           variant="ghost"
           onClick={onClose}
           className="text-muted-foreground hover:text-muted-foreground dark:hover:text-muted-foreground"
-          aria-label="Close"
+          aria-label={t("close")}
         >
           <svg
             className="h-4 w-4"
@@ -404,7 +696,10 @@ function AccountEmailInput({
           if (e.key === "Enter") onEnter();
         }}
         onBlur={() => {
-          if (value && !value.includes("@")) setValue(`${value}@gmail.com`);
+          const trimmed = value.trim();
+          if (trimmed && !trimmed.includes("@")) {
+            setValue(`${trimmed}@gmail.com`);
+          }
         }}
         placeholder={t("emailPlaceholder")}
         ref={focusOnMount}
@@ -431,11 +726,11 @@ function AccountErrorMessage({ message }: { message: string }) {
 function GmailHint() {
   return (
     <p className="text-xs text-muted-foreground">
-      Press{" "}
+      {t("pressTabToAddGmail", "Tab").split("Tab")[0]}
       <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-xs">
         Tab
-      </kbd>{" "}
-      to add @gmail.com
+      </kbd>
+      {t("pressTabToAddGmail", "Tab").split("Tab")[1]}
     </p>
   );
 }
@@ -557,12 +852,12 @@ function changeBadgeStatus(type: ChangelogChange["type"]) {
 
 /** Opens the public user guide from Settings. */
 function handleOpenUserGuide() {
-  void openUserGuide().catch((error) => {
+  openUserGuide().catch((error) => {
     console.error("Failed to open the Gmail Alias Toolkit user guide.", error);
   });
 }
 
-/** Settings modal with general, accounts, presets, advanced, and changelog tabs. */
+/** Settings modal with general, accounts, presets, site rules, backup, and changelog tabs. */
 export default function Settings({
   isOpen,
   onClose,
@@ -572,10 +867,11 @@ export default function Settings({
   const [newPresetLabel, setNewPresetLabel] = useState("");
   const [newPresetTag, setNewPresetTag] = useState("");
   const [activeTab, setActiveTab] = useState<
-    "general" | "accounts" | "presets" | "advanced" | "changelog"
+    "general" | "accounts" | "changelog"
   >("general");
   const [emailAccounts, setEmailAccounts] = useState<EmailAccount[]>([]);
   const [disabledInlineSites, setDisabledInlineSites] = useState<string[]>([]);
+  const [websiteRules, setWebsiteRules] = useState<WebsiteRule[]>([]);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editingLabel, setEditingLabel] = useState("");
   const [editingEmail, setEditingEmail] = useState("");
@@ -585,15 +881,39 @@ export default function Settings({
   const [newAccountLabel, setNewAccountLabel] = useState("");
   const [addAccountError, setAddAccountError] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationRequest | null>(
     null,
   );
+  const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null);
+  const [passphraseMode, setPassphraseMode] = useState<
+    "encrypt" | "decrypt" | null
+  >(null);
+  const [pendingEncryptedEnvelope, setPendingEncryptedEnvelope] =
+    useState<EncryptedBackupEnvelope | null>(null);
+  const [passphraseError, setPassphraseError] = useState<string | null>(null);
 
+  /** Displays a temporary notification toast inside the settings modal. */
   const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToast(msg);
-    setTimeout(() => setToast(null), TOAST_DURATION);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, TOAST_DURATION);
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  /** Prompts the user for confirmation before executing destructive settings changes. */
   const askForConfirmation = useCallback(
     (request: Omit<ConfirmationRequest, "resolve">) =>
       new Promise<boolean>((resolve) => {
@@ -602,6 +922,7 @@ export default function Settings({
     [],
   );
 
+  /** Resolves the active confirmation dialog and closes it. */
   const closeConfirmation = useCallback((confirmed: boolean) => {
     setConfirmation((current) => {
       current?.resolve(confirmed);
@@ -620,19 +941,22 @@ export default function Settings({
     }
   }, []);
 
-  /** Loads saved app settings from extension storage, merged over defaults. */
-  const loadSettings = async () => {
-    const result = await browser.storage.local.get([
-      "app_settings",
-      INLINE_DISABLED_SITES_KEY,
+  /** Loads saved app settings, disabled sites, and website rules from storage. */
+  const loadSettings = useCallback(async () => {
+    const [result, rules] = await Promise.all([
+      browser.storage.local.get(["app_settings", INLINE_DISABLED_SITES_KEY]),
+      getWebsiteRules(),
     ]);
     if (result.app_settings) {
-      setSettings({ ...DEFAULT_SETTINGS, ...result.app_settings });
+      setSettings(sanitizeAppSettings(result.app_settings, DEFAULT_SETTINGS));
+    } else {
+      setSettings(DEFAULT_SETTINGS);
     }
     setDisabledInlineSites(
       parseDisabledInlineSites(result[INLINE_DISABLED_SITES_KEY]),
     );
-  };
+    setWebsiteRules(rules);
+  }, []);
 
   /** Re-enables the inline helper for one previously disabled website. */
   const enableInlineForSite = async (site: string) => {
@@ -643,20 +967,91 @@ export default function Settings({
     });
   };
 
+  /** Saves or updates a per-website alias rule and reloads the list. */
+  const handleSaveWebsiteRule = async (input: {
+    site: string;
+    tag: string;
+    accountEmail?: string;
+    mode: WebsiteRuleMode;
+  }) => {
+    const saved = await saveWebsiteRule(input);
+    if (!saved) return;
+    setWebsiteRules(await getWebsiteRules());
+    showToast(t("toastRuleSaved"));
+  };
+
+  /** Deletes a saved per-website alias rule. */
+  const handleDeleteWebsiteRule = async (site: string) => {
+    const nextRules = await deleteWebsiteRule(site);
+    setWebsiteRules(nextRules);
+    showToast(t("toastRuleDeleted"));
+  };
+
   /** Loads the email accounts list from extension storage. */
-  const loadAccounts = async () => {
+  const loadAccounts = useCallback(async () => {
     const result = await browser.storage.local.get("email_accounts");
     if (result.email_accounts && Array.isArray(result.email_accounts)) {
       setEmailAccounts(result.email_accounts);
+    } else {
+      setEmailAccounts([]);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
       loadSettings();
       loadAccounts();
+    } else {
+      setEditingAccountId(null);
+      setShowAddAccount(false);
+      setPendingBackup(null);
     }
-  }, [isOpen]);
+  }, [isOpen, loadAccounts, loadSettings]);
+
+  useEffect(() => {
+    /** Syncs website rules and accounts when storage changes while Settings is open. */
+    const handleStorageChange = (
+      changes: Record<string, { newValue?: unknown }>,
+    ) => {
+      if (changes[WEBSITE_RULES_KEY]) {
+        getWebsiteRules().then(setWebsiteRules);
+      }
+      if (
+        changes.email_accounts &&
+        Array.isArray(changes.email_accounts.newValue)
+      ) {
+        setEmailAccounts(changes.email_accounts.newValue as EmailAccount[]);
+      }
+    };
+    browser.storage.onChanged.addListener(handleStorageChange);
+    return () => {
+      browser.storage.onChanged.removeListener(handleStorageChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    /** Closes any active settings sub-dialog on Escape before the modal closes. */
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (confirmation) {
+        e.stopPropagation();
+        closeConfirmation(false);
+      } else if (passphraseMode) {
+        e.stopPropagation();
+        setPassphraseMode(null);
+        setPendingEncryptedEnvelope(null);
+        setPassphraseError(null);
+      } else if (pendingBackup) {
+        e.stopPropagation();
+        setPendingBackup(null);
+      }
+    };
+    globalThis.addEventListener("keydown", handleEsc, true);
+    return () => {
+      globalThis.removeEventListener("keydown", handleEsc, true);
+    };
+  }, [closeConfirmation, confirmation, isOpen, passphraseMode, pendingBackup]);
 
   /** Persists settings to extension storage and updates local state. */
   const saveSettings = async (newSettings: AppSettings) => {
@@ -666,12 +1061,14 @@ export default function Settings({
 
   /** Adds a new custom preset from the label/tag form fields. */
   const handleAddPreset = () => {
-    if (!newPresetLabel.trim() || !newPresetTag.trim()) return;
+    const label = newPresetLabel.trim();
+    const tag = sanitizeTag(newPresetTag);
+    if (!label || !tag) return;
 
     const newPreset: CustomPreset = {
       id: Date.now().toString(),
-      label: newPresetLabel.trim(),
-      tag: newPresetTag.trim(),
+      label,
+      tag,
     };
 
     const updatedSettings = {
@@ -695,20 +1092,28 @@ export default function Settings({
     showToast(t("toastPresetRemoved"));
   };
 
-  /** Downloads the current settings as a JSON file. */
-  const handleExportSettings = () => {
-    const dataStr = JSON.stringify(settings, null, 2);
+  /** Downloads a full portable v2 backup (settings, accounts, history, favorites, rules). */
+  const handleExportSettings = async () => {
+    const backup = await exportFullBackup();
+    const dataStr = JSON.stringify(backup, null, 2);
     const dataBlob = new Blob([dataStr], { type: "application/json" });
     const url = URL.createObjectURL(dataBlob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `gmail-alias-settings-${Date.now()}.json`;
+    link.download = `gmail-alias-backup-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
     showToast(t("toastSettingsExported"));
   };
 
-  /** Imports settings from a user-selected JSON file. */
+  /** Opens the passphrase dialog to download an AES-GCM encrypted backup file. */
+  const handleOpenEncryptedExport = () => {
+    setPassphraseError(null);
+    setPendingEncryptedEnvelope(null);
+    setPassphraseMode("encrypt");
+  };
+
+  /** Prompts for a JSON or encrypted backup file and opens passphrase or preview dialog. */
   const handleImportSettings = () => {
     const input = document.createElement("input");
     input.type = "file";
@@ -719,14 +1124,74 @@ export default function Settings({
 
       try {
         const text = await file.text();
-        const imported = JSON.parse(text);
-        saveSettings({ ...DEFAULT_SETTINGS, ...imported });
-        showToast(t("toastSettingsImported"));
+        const encrypted = parseEncryptedBackupText(text);
+        if (encrypted) {
+          setPendingEncryptedEnvelope(encrypted);
+          setPassphraseError(null);
+          setPassphraseMode("decrypt");
+          return;
+        }
+        const parsed = parseBackupFile(text);
+        setPendingBackup(parsed);
       } catch {
         showToast(t("toastImportFailed"));
       }
     };
     input.click();
+  };
+
+  /** Encrypts the current backup or decrypts a staged encrypted backup with the entered passphrase. */
+  const handlePassphraseSubmit = async (passphrase: string) => {
+    setPassphraseError(null);
+    if (passphraseMode === "encrypt") {
+      try {
+        const backup = await exportFullBackup();
+        const envelope = await encryptBackupPayload(backup, passphrase);
+        const dataBlob = new Blob([JSON.stringify(envelope, null, 2)], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `gmail-alias-backup-encrypted-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        setPassphraseMode(null);
+        showToast(t("toastEncryptedExported"));
+      } catch {
+        setPassphraseError(t("passphraseActionFailed"));
+      }
+      return;
+    }
+
+    if (passphraseMode === "decrypt" && pendingEncryptedEnvelope) {
+      try {
+        const parsed = await decryptBackupEnvelope(
+          pendingEncryptedEnvelope,
+          passphrase,
+        );
+        setPassphraseMode(null);
+        setPendingEncryptedEnvelope(null);
+        setPendingBackup(parsed);
+      } catch {
+        setPassphraseError(t("incorrectPassphraseError"));
+      }
+    }
+  };
+
+  /** Applies the staged backup import in merge or replace mode. */
+  const handleConfirmImport = async (mode: "merge" | "replace") => {
+    if (!pendingBackup) return;
+    try {
+      const nextSettings = await applyBackupImport(pendingBackup, mode);
+      setSettings(nextSettings);
+      await Promise.all([loadSettings(), loadAccounts()]);
+      setPendingBackup(null);
+      showToast(t("toastSettingsImported"));
+    } catch {
+      setPendingBackup(null);
+      showToast(t("toastImportFailed"));
+    }
   };
 
   /** Focuses an input once when it mounts (replaces autoFocus). */
@@ -745,7 +1210,7 @@ export default function Settings({
 
     if (!confirmed) return;
 
-    saveSettings(DEFAULT_SETTINGS);
+    await saveSettings(DEFAULT_SETTINGS);
     showToast(t("toastSettingsReset"));
   };
 
@@ -794,7 +1259,6 @@ export default function Settings({
 
     if (!confirmed) return;
 
-    // Delete account-specific data
     const historyKey = getAccountStorageKey(
       account.email,
       "gmail_alias_recent",
@@ -806,10 +1270,8 @@ export default function Settings({
       "website_alias_map",
     );
 
-    // Remove from accounts list
     let updated = emailAccounts.filter((acc) => acc.id !== account.id);
 
-    // If we deleted the active account, make the first one active
     if (account.isActive && updated.length > 0) {
       updated = updated.map((acc, index) => ({
         ...acc,
@@ -850,7 +1312,7 @@ export default function Settings({
     setEditingEmail("");
   };
 
-  /** Saves account edits, migrating stored data if the email changed. */
+  /** Saves account edits, migrating stored data safely only when storage keys differ. */
   const handleSaveEdit = async (accountId: string) => {
     if (!editingLabel.trim()) {
       showToast(t("errorLabelRequired"));
@@ -872,9 +1334,7 @@ export default function Settings({
 
     const oldEmail = account.email;
 
-    // Check if email changed
-    if (oldEmail !== newEmail) {
-      // Check if new email already exists in another account
+    if (oldEmail.toLowerCase() !== newEmail.toLowerCase()) {
       const emailExists = emailAccounts.some(
         (acc) =>
           acc.id !== accountId &&
@@ -886,7 +1346,6 @@ export default function Settings({
       }
 
       const confirmMsg = t("changeAccountEmailMessage", [oldEmail, newEmail]);
-
       const confirmed = await askForConfirmation({
         title: t("changeAccountEmailTitle"),
         message: confirmMsg,
@@ -895,60 +1354,51 @@ export default function Settings({
 
       if (!confirmed) return;
 
-      // Migrate data from old email to new email
-      const oldHistoryKey = getAccountStorageKey(
-        oldEmail,
+      const suffixes = [
         "gmail_alias_recent",
-      );
-      const oldStatsKey = getAccountStorageKey(oldEmail, "alias_stats");
-      const oldFavoritesKey = getAccountStorageKey(oldEmail, "favorites");
-      const oldWebsiteAliasesKey = getAccountStorageKey(
-        oldEmail,
+        "alias_stats",
+        "favorites",
         "website_alias_map",
+      ] as const;
+
+      const oldKeys = suffixes.map((suffix) =>
+        getAccountStorageKey(oldEmail, suffix),
+      );
+      const newKeys = suffixes.map((suffix) =>
+        getAccountStorageKey(newEmail, suffix),
       );
 
-      const newHistoryKey = getAccountStorageKey(
-        newEmail,
-        "gmail_alias_recent",
-      );
-      const newStatsKey = getAccountStorageKey(newEmail, "alias_stats");
-      const newFavoritesKey = getAccountStorageKey(newEmail, "favorites");
-      const newWebsiteAliasesKey = getAccountStorageKey(
-        newEmail,
-        "website_alias_map",
-      );
+      const oldData = await browser.storage.local.get(oldKeys);
+      const toSet: Record<string, unknown> = {};
+      const toRemove: string[] = [];
 
-      // Get old data
-      const oldData = await browser.storage.local.get([
-        oldHistoryKey,
-        oldStatsKey,
-        oldFavoritesKey,
-        oldWebsiteAliasesKey,
-      ]);
+      suffixes.forEach((suffix, index) => {
+        const oldKey = oldKeys[index];
+        const newKey = newKeys[index];
+        if (oldKey === newKey) return;
 
-      // Save to new keys
-      await browser.storage.local.set({
-        [newHistoryKey]: oldData[oldHistoryKey] || [],
-        [newStatsKey]: oldData[oldStatsKey] || { total: 0, tags: {} },
-        [newFavoritesKey]: oldData[oldFavoritesKey] || [],
-        [newWebsiteAliasesKey]: oldData[oldWebsiteAliasesKey] || {},
+        const defaultVal =
+          suffix === "alias_stats"
+            ? { total: 0, tags: {} }
+            : suffix === "website_alias_map"
+              ? {}
+              : [];
+        toSet[newKey] = oldData[oldKey] ?? defaultVal;
+        toRemove.push(oldKey);
       });
 
-      // Delete old keys
-      await browser.storage.local.remove([
-        oldHistoryKey,
-        oldStatsKey,
-        oldFavoritesKey,
-        oldWebsiteAliasesKey,
-      ]);
-
-      // Update base_email if this is the active account
-      if (account.isActive) {
-        await browser.storage.local.set({ base_email: newEmail });
+      if (Object.keys(toSet).length > 0) {
+        await browser.storage.local.set(toSet);
+      }
+      if (toRemove.length > 0) {
+        await browser.storage.local.remove(toRemove);
       }
     }
 
-    // Update account in list
+    if (account.isActive && oldEmail !== newEmail) {
+      await browser.storage.local.set({ base_email: newEmail });
+    }
+
     const updated = emailAccounts.map((acc) =>
       acc.id === accountId
         ? { ...acc, label: editingLabel.trim(), email: newEmail }
@@ -972,25 +1422,23 @@ export default function Settings({
       return;
     }
 
-    // Auto-add @gmail.com if only username provided
     if (!email.includes("@")) {
       email += "@gmail.com";
     }
 
-    // Validate email format
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!validateEmail(email).isValid) {
       setAddAccountError(t("errorInvalidEmail"));
       return;
     }
 
-    // Check if account already exists
-    const exists = emailAccounts.some((acc) => acc.email === email);
+    const exists = emailAccounts.some(
+      (acc) => acc.email.toLowerCase() === email.toLowerCase(),
+    );
     if (exists) {
       setAddAccountError(t("errorAccountExists"));
       return;
     }
 
-    // Create new account — only auto-activate if it's the first account
     const isFirst = emailAccounts.length === 0;
     const newAccount: EmailAccount = {
       id: Date.now().toString(),
@@ -1024,12 +1472,12 @@ export default function Settings({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border bg-background px-3 py-3 text-foreground">
           <div className="flex items-center gap-2">
-            <Tooltip content="Back" side="bottom">
+            <Tooltip content={t("back")} side="bottom">
               <Button
                 variant="ghost"
                 onClick={onClose}
                 className="h-9 w-9 rounded-xl p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Back"
+                aria-label={t("back")}
               >
                 <svg
                   className="w-5 h-5"
@@ -1148,289 +1596,337 @@ export default function Settings({
           {/* General Tab */}
           {activeTab === "general" && (
             // skipcq: JS-0415
-            <BouncyAccordion
-              defaultValue="appearance"
-              className="overflow-hidden rounded-2xl border border-border bg-background shadow-soft divide-y divide-border/70"
-              classNames={{
-                item: "bg-background data-[state=open]:bg-background",
-                trigger: "min-h-12 gap-3 px-3 hover:bg-muted/45",
-                icon: "h-7 w-7 rounded-lg",
-                title: "text-sm font-bold",
-                chevron: "text-muted-foreground",
-                content: "border-t border-border/70 bg-background",
-                description: "px-3 py-3 text-foreground",
-              }}
-              items={[
-                {
-                  id: "appearance",
-                  title: t("appearanceDisplay"),
-                  icon: (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
-                      <svg
-                        className="h-3.5 w-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"
-                        />
-                      </svg>
-                    </span>
-                  ),
-                  description: (
-                    <AppearanceSettingsPanel
-                      settings={settings}
-                      saveSettings={saveSettings}
-                    />
-                  ),
-                },
-                {
-                  id: "inline-helper-sites",
-                  title: t("inlineDisabledSites"),
-                  icon: (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
-                      <svg
-                        className="h-3.5 w-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 2v10m6.36-6.36a9 9 0 11-12.72 0"
-                        />
-                      </svg>
-                    </span>
-                  ),
-                  description: (
-                    <div className="space-y-3">
-                      <p className="text-xs text-muted-foreground">
-                        {t("inlineDisabledSitesDescription")}
-                      </p>
-                      <DisabledInlineSitesPanel
-                        sites={disabledInlineSites}
-                        onEnable={enableInlineForSite}
+            <div className="space-y-3">
+              <BouncyAccordion
+                defaultValue="appearance"
+                className="overflow-hidden rounded-2xl border border-border bg-background shadow-soft divide-y divide-border/70"
+                classNames={{
+                  item: "bg-background data-[state=open]:bg-background",
+                  trigger: "min-h-12 gap-3 px-3 hover:bg-muted/45",
+                  icon: "h-7 w-7 rounded-lg",
+                  title: "text-sm font-bold",
+                  chevron: "text-muted-foreground",
+                  content: "border-t border-border/70 bg-background",
+                  description: "px-3 py-3 text-foreground",
+                }}
+                items={[
+                  {
+                    id: "appearance",
+                    title: t("appearanceDisplay"),
+                    icon: (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+                        <svg
+                          className="h-3.5 w-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"
+                          />
+                        </svg>
+                      </span>
+                    ),
+                    description: (
+                      <AppearanceSettingsPanel
+                        settings={settings}
+                        saveSettings={saveSettings}
                       />
-                    </div>
-                  ),
-                },
-                {
-                  id: "alias-generation",
-                  title: t("aliasGeneration"),
-                  icon: (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/15">
-                      <svg
-                        className="h-3.5 w-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                        />
-                      </svg>
-                    </span>
-                  ),
-                  description: (
-                    <AliasGenerationSettingsPanel
-                      settings={settings}
-                      saveSettings={saveSettings}
-                    />
-                  ),
-                },
-                {
-                  id: "custom-presets",
-                  title: t("customPresets"),
-                  icon: (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/15">
-                      <svg
-                        className="h-3.5 w-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                        />
-                      </svg>
-                    </span>
-                  ),
-                  description: (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <Input
-                          value={newPresetLabel}
-                          onChange={setNewPresetLabel}
-                          placeholder={t("label")}
-                          className="min-w-0"
-                        />
-                        <Input
-                          value={newPresetTag}
-                          onChange={setNewPresetTag}
-                          placeholder={t("tag")}
-                          className="min-w-0"
+                    ),
+                  },
+                  {
+                    id: "website-rules",
+                    title: t("websiteRules"),
+                    icon: (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+                        <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    ),
+                    description: (
+                      <WebsiteRulesPanel
+                        rules={websiteRules}
+                        accounts={emailAccounts}
+                        onSaveRule={handleSaveWebsiteRule}
+                        onDeleteRule={handleDeleteWebsiteRule}
+                      />
+                    ),
+                  },
+                  {
+                    id: "inline-helper-sites",
+                    title: t("inlineDisabledSites"),
+                    icon: (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+                        <svg
+                          className="h-3.5 w-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M12 2v10m6.36-6.36a9 9 0 11-12.72 0"
+                          />
+                        </svg>
+                      </span>
+                    ),
+                    description: (
+                      <div className="space-y-3">
+                        <p className="text-xs text-muted-foreground">
+                          {t("inlineDisabledSitesDescription")}
+                        </p>
+                        <DisabledInlineSitesPanel
+                          sites={disabledInlineSites}
+                          onEnable={enableInlineForSite}
                         />
                       </div>
-                      <Button
-                        variant="ghost"
-                        onClick={handleAddPreset}
-                        disabled={
-                          !newPresetLabel.trim() || !newPresetTag.trim()
-                        }
-                        size="sm"
-                        fullWidth
-                        className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground"
-                      >
-                        {t("addPreset")}
-                      </Button>
-                      {settings.customPresets.length > 0 && (
-                        <div className="mt-3 pt-3 border-t border-border space-y-1.5 max-h-28 overflow-y-auto">
-                          {settings.customPresets.map((preset) => (
-                            <div
-                              key={preset.id}
-                              className="flex items-center justify-between px-3 py-2 bg-muted/45 dark:bg-muted rounded-xl border border-border dark:border-border"
-                            >
-                              <div className="text-xs text-foreground">
-                                <span className="font-semibold">
-                                  {preset.label}
-                                </span>
-                                <span className="text-muted-foreground font-mono ml-1.5">
-                                  +{preset.tag}
-                                </span>
-                              </div>
-                              <Tooltip content="Remove preset" side="left">
-                                <Button
-                                  variant="ghost"
-                                  onClick={() => handleRemovePreset(preset.id)}
-                                  className="p-1 text-destructive hover:bg-destructive/10 rounded-full transition-colors flex-shrink-0"
-                                  aria-label="Remove preset"
-                                >
-                                  <svg
-                                    className="w-3.5 h-3.5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M6 18L18 6M6 6l12 12"
-                                    />
-                                  </svg>
-                                </Button>
-                              </Tooltip>
-                            </div>
-                          ))}
+                    ),
+                  },
+                  {
+                    id: "alias-generation",
+                    title: t("aliasGeneration"),
+                    icon: (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/15">
+                        <svg
+                          className="h-3.5 w-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                          />
+                        </svg>
+                      </span>
+                    ),
+                    description: (
+                      <AliasGenerationSettingsPanel
+                        settings={settings}
+                        saveSettings={saveSettings}
+                      />
+                    ),
+                  },
+                  {
+                    id: "custom-presets",
+                    title: t("customPresets"),
+                    icon: (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent ring-1 ring-accent/15">
+                        <svg
+                          className="h-3.5 w-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+                          />
+                        </svg>
+                      </span>
+                    ),
+                    description: (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                          <Input
+                            value={newPresetLabel}
+                            onChange={setNewPresetLabel}
+                            placeholder={t("label")}
+                            className="min-w-0"
+                          />
+                          <Input
+                            value={newPresetTag}
+                            onChange={setNewPresetTag}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleAddPreset();
+                            }}
+                            placeholder={t("tag")}
+                            className="min-w-0"
+                          />
                         </div>
-                      )}
-                    </div>
-                  ),
-                },
-                {
-                  id: "data-management",
-                  title: t("dataManagement"),
-                  icon: (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
-                      <svg
-                        className="h-3.5 w-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"
-                        />
-                      </svg>
-                    </span>
-                  ),
-                  description: (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-3 gap-3">
-                        <Tooltip
-                          content={t("export")}
-                          side="top"
-                          wrapperClassName="w-full"
-                        >
-                          <Button
-                            onClick={handleExportSettings}
-                            variant="secondary"
-                            size="sm"
-                            fullWidth
-                            className="border-border bg-background text-foreground shadow-sm hover:bg-muted/70"
-                            aria-label={t("export")}
-                          >
-                            {t("export")}
-                          </Button>
-                        </Tooltip>
-                        <Tooltip
-                          content={t("import")}
-                          side="top"
-                          wrapperClassName="w-full"
-                        >
-                          <Button
-                            onClick={handleImportSettings}
-                            variant="secondary"
-                            size="sm"
-                            fullWidth
-                            className="border-border bg-background text-foreground shadow-sm hover:bg-muted/70"
-                            aria-label={t("import")}
-                          >
-                            {t("import")}
-                          </Button>
-                        </Tooltip>
-                        <Tooltip
-                          content={t("clear")}
-                          side="top"
-                          wrapperClassName="w-full"
-                        >
-                          <Button
-                            onClick={handleClearHistory}
-                            variant="danger"
-                            size="sm"
-                            fullWidth
-                            className="bg-destructive/10 text-destructive hover:bg-destructive/15"
-                            aria-label={t("clear")}
-                          >
-                            {t("clear")}
-                          </Button>
-                        </Tooltip>
-                      </div>
-                      <Tooltip
-                        content={t("resetSettings")}
-                        side="bottom"
-                        wrapperClassName="w-full"
-                      >
                         <Button
                           variant="ghost"
-                          onClick={handleResetSettings}
-                          className="w-full rounded-xl text-xs text-destructive hover:bg-destructive/10 hover:text-destructive font-medium py-1"
-                          aria-label={t("resetSettings")}
+                          onClick={handleAddPreset}
+                          disabled={
+                            !newPresetLabel.trim() || !sanitizeTag(newPresetTag)
+                          }
+                          size="sm"
+                          fullWidth
+                          className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground"
                         >
-                          {t("resetSettings")}
+                          {t("addPreset")}
                         </Button>
-                      </Tooltip>
-                    </div>
-                  ),
-                },
-              ]}
-            />
+                        {settings.customPresets.length > 0 && (
+                          <div className="mt-3 pt-3 border-t border-border space-y-1.5 max-h-28 overflow-y-auto">
+                            {settings.customPresets.map((preset) => (
+                              <div
+                                key={preset.id}
+                                className="flex items-center justify-between px-3 py-2 bg-muted/45 dark:bg-muted rounded-xl border border-border dark:border-border"
+                              >
+                                <div className="text-xs text-foreground">
+                                  <span className="font-semibold">
+                                    {preset.label}
+                                  </span>
+                                  <span className="text-muted-foreground font-mono ml-1.5">
+                                    +{preset.tag}
+                                  </span>
+                                </div>
+                                <Tooltip
+                                  content={t("removePreset")}
+                                  side="left"
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    onClick={() =>
+                                      handleRemovePreset(preset.id)
+                                    }
+                                    className="p-1 text-destructive hover:bg-destructive/10 rounded-full transition-colors flex-shrink-0"
+                                    aria-label={t("removePreset")}
+                                  >
+                                    <svg
+                                      className="w-3.5 h-3.5"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M6 18L18 6M6 6l12 12"
+                                      />
+                                    </svg>
+                                  </Button>
+                                </Tooltip>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ),
+                  },
+                  {
+                    id: "data-management",
+                    title: t("dataManagement"),
+                    icon: (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
+                        <svg
+                          className="h-3.5 w-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"
+                          />
+                        </svg>
+                      </span>
+                    ),
+                    description: (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-3 gap-3">
+                          <Tooltip
+                            content={t("export")}
+                            side="top"
+                            wrapperClassName="w-full"
+                          >
+                            <Button
+                              onClick={handleExportSettings}
+                              variant="secondary"
+                              size="sm"
+                              fullWidth
+                              className="border-border bg-background text-foreground shadow-sm hover:bg-muted/70"
+                              aria-label={t("export")}
+                            >
+                              {t("export")}
+                            </Button>
+                          </Tooltip>
+                          <Tooltip
+                            content={t("import")}
+                            side="top"
+                            wrapperClassName="w-full"
+                          >
+                            <Button
+                              onClick={handleImportSettings}
+                              variant="secondary"
+                              size="sm"
+                              fullWidth
+                              className="border-border bg-background text-foreground shadow-sm hover:bg-muted/70"
+                              aria-label={t("import")}
+                            >
+                              {t("import")}
+                            </Button>
+                          </Tooltip>
+                          <Tooltip
+                            content={t("clear")}
+                            side="top"
+                            wrapperClassName="w-full"
+                          >
+                            <Button
+                              onClick={handleClearHistory}
+                              variant="danger"
+                              size="sm"
+                              fullWidth
+                              className="bg-destructive/10 text-destructive hover:bg-destructive/15"
+                              aria-label={t("clear")}
+                            >
+                              {t("clear")}
+                            </Button>
+                          </Tooltip>
+                        </div>
+                        <Tooltip
+                          content={t("exportEncrypted")}
+                          side="top"
+                          wrapperClassName="w-full"
+                        >
+                          <Button
+                            onClick={handleOpenEncryptedExport}
+                            variant="secondary"
+                            size="sm"
+                            fullWidth
+                            className="gap-1.5 border-border bg-background text-foreground shadow-sm hover:bg-muted/70"
+                            aria-label={t("exportEncrypted")}
+                          >
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            {t("exportEncrypted")}
+                          </Button>
+                        </Tooltip>
+                        <Tooltip
+                          content={t("resetSettings")}
+                          side="bottom"
+                          wrapperClassName="w-full"
+                        >
+                          <Button
+                            variant="ghost"
+                            onClick={handleResetSettings}
+                            className="w-full rounded-xl text-xs text-destructive hover:bg-destructive/10 hover:text-destructive font-medium py-1"
+                            aria-label={t("resetSettings")}
+                          >
+                            {t("resetSettings")}
+                          </Button>
+                        </Tooltip>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+
+              <div className="rounded-2xl border border-border bg-background p-1.5 shadow-soft">
+                <KeyboardShortcuts />
+              </div>
+            </div>
           )}
 
           {/* Accounts Tab */}
@@ -1461,7 +1957,6 @@ export default function Settings({
                       }`}
                     >
                       {editingAccountId === account.id ? (
-                        // Edit mode
                         <div className="p-3 space-y-2">
                           <div>
                             <label className="block text-xs font-medium text-foreground mb-1">
@@ -1485,7 +1980,8 @@ export default function Settings({
                               onChange={setEditingEmail}
                               placeholder={t("emailAddressPlaceholder")}
                             />
-                            {editingEmail !== account.email && (
+                            {editingEmail.trim().toLowerCase() !==
+                              account.email.toLowerCase() && (
                               <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">
                                 {t("emailChangeWarning")}
                               </p>
@@ -1509,10 +2005,8 @@ export default function Settings({
                           </div>
                         </div>
                       ) : (
-                        // View mode
                         // skipcq: JS-0415
                         <div className="flex items-center gap-2 p-3">
-                          {/* Radio button to select active account */}
                           <label className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
                             <RadioGroup
                               value={account.isActive ? account.id : ""}
@@ -1539,7 +2033,6 @@ export default function Settings({
                             </div>
                           </label>
 
-                          {/* Action buttons */}
                           <div className="flex items-center gap-1 flex-shrink-0">
                             <Tooltip content={t("editAccount")} side="left">
                               <Button
@@ -1645,6 +2138,32 @@ export default function Settings({
         </div>
       )}
 
+      {passphraseMode && (
+        <PassphraseDialog
+          mode={passphraseMode}
+          error={passphraseError}
+          onCancel={() => {
+            setPassphraseMode(null);
+            setPendingEncryptedEnvelope(null);
+            setPassphraseError(null);
+          }}
+          onSubmit={handlePassphraseSubmit}
+        />
+      )}
+
+      {pendingBackup && (
+        <ImportPreviewDialog
+          backup={pendingBackup}
+          onCancel={() => setPendingBackup(null)}
+          onMerge={() => {
+            handleConfirmImport("merge");
+          }}
+          onReplace={() => {
+            handleConfirmImport("replace");
+          }}
+        />
+      )}
+
       {confirmation && (
         <ConfirmationDialog
           request={confirmation}
@@ -1652,6 +2171,229 @@ export default function Settings({
           onConfirm={() => closeConfirmation(true)}
         />
       )}
+    </div>
+  );
+}
+
+/** Prompts for a passphrase to encrypt an exported backup or unlock an encrypted import. */
+function PassphraseDialog({
+  mode,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  mode: "encrypt" | "decrypt";
+  error: string | null;
+  onCancel: () => void;
+  onSubmit: (passphrase: string) => Promise<void>;
+}) {
+  const [passphrase, setPassphrase] = useState("");
+  const [confirmPassphrase, setConfirmPassphrase] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Validates the passphrase inputs and invokes the parent encryption/decryption handler. */
+  const handleConfirm = async () => {
+    setLocalError(null);
+    if (!passphrase) {
+      setLocalError(t("passphraseRequiredError"));
+      return;
+    }
+    if (mode === "encrypt" && passphrase !== confirmPassphrase) {
+      setLocalError(t("passphraseMismatchError"));
+      return;
+    }
+    setBusy(true);
+    try {
+      await onSubmit(passphrase);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const displayError = localError || error;
+
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black bg-opacity-40 p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl">
+        <h3 className="text-sm font-bold text-foreground">
+          {mode === "encrypt"
+            ? t("encryptBackupTitle")
+            : t("decryptBackupTitle")}
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {mode === "encrypt"
+            ? t("encryptBackupDescription")
+            : t("decryptBackupDescription")}
+        </p>
+
+        <div className="mt-3 space-y-2">
+          <Input
+            type="password"
+            value={passphrase}
+            onChange={(value) => {
+              setPassphrase(value);
+              setLocalError(null);
+            }}
+            placeholder={t("passphrasePlaceholder")}
+            className="w-full"
+          />
+          {mode === "encrypt" && (
+            <Input
+              type="password"
+              value={confirmPassphrase}
+              onChange={(value) => {
+                setConfirmPassphrase(value);
+                setLocalError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleConfirm();
+                }
+              }}
+              placeholder={t("confirmPassphrasePlaceholder")}
+              className="w-full"
+            />
+          )}
+          {displayError && (
+            <p className="text-xs text-destructive">{displayError}</p>
+          )}
+        </div>
+
+        <div className="mt-4 flex justify-end gap-2">
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={onCancel}
+            className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            type="button"
+            disabled={busy}
+            onClick={handleConfirm}
+            className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
+          >
+            {mode === "encrypt" ? t("exportEncrypted") : t("unlockBackup")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ImportPreviewDialogProps {
+  backup: ParsedBackup;
+  onCancel: () => void;
+  onMerge: () => void;
+  onReplace: () => void;
+}
+
+/** Renders item count summary rows for a parsed backup preview. */
+function ImportSummaryGrid({ summary }: { summary: ParsedBackup["summary"] }) {
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/50 p-2.5 text-xs">
+      <div>
+        {t("accounts")}:{" "}
+        <strong className="text-foreground">{summary.accountsCount}</strong>
+      </div>
+      <div>
+        {t("customPresets")}:{" "}
+        <strong className="text-foreground">{summary.presetsCount}</strong>
+      </div>
+      <div>
+        {t("recentAliases")}:{" "}
+        <strong className="text-foreground">{summary.aliasesCount}</strong>
+      </div>
+      <div>
+        {t("favorites")}:{" "}
+        <strong className="text-foreground">{summary.favoritesCount}</strong>
+      </div>
+      <div>
+        {t("websiteRules")}:{" "}
+        <strong className="text-foreground">{summary.siteRulesCount}</strong>
+      </div>
+      <div>
+        {t("inlineDisabledSites")}:{" "}
+        <strong className="text-foreground">
+          {summary.disabledSitesCount}
+        </strong>
+      </div>
+    </div>
+  );
+}
+
+/** Action buttons for cancelling, replacing, or merging a pending backup import. */
+function ImportPreviewActions({
+  onCancel,
+  onReplace,
+  onMerge,
+}: {
+  onCancel: () => void;
+  onReplace: () => void;
+  onMerge: () => void;
+}) {
+  return (
+    <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <Button
+        variant="ghost"
+        type="button"
+        onClick={onCancel}
+        className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
+      >
+        {t("cancel")}
+      </Button>
+      <Button
+        variant="ghost"
+        type="button"
+        onClick={onReplace}
+        className="rounded-full bg-destructive/15 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/25"
+      >
+        {t("importReplace")}
+      </Button>
+      <Button
+        variant="primary"
+        type="button"
+        onClick={onMerge}
+        className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
+      >
+        {t("importMerge")}
+      </Button>
+    </div>
+  );
+}
+
+/** Shows a summary of parsed backup contents and asks whether to merge or replace existing data. */
+function ImportPreviewDialog({
+  backup,
+  onCancel,
+  onMerge,
+  onReplace,
+}: ImportPreviewDialogProps) {
+  const { summary } = backup;
+
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black bg-opacity-40 p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl">
+        <h3 className="text-sm font-bold text-foreground">
+          {t("importPreviewTitle")}
+        </h3>
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          {summary.isLegacySettingsOnly
+            ? t("importPreviewLegacyNote")
+            : t("importPreviewFullNote")}
+        </p>
+
+        <ImportSummaryGrid summary={summary} />
+
+        <ImportPreviewActions
+          onCancel={onCancel}
+          onReplace={onReplace}
+          onMerge={onMerge}
+        />
+      </div>
     </div>
   );
 }
@@ -1687,7 +2429,7 @@ function ConfirmationDialog({
             onClick={onCancel}
             className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring dark:bg-muted dark:text-foreground dark:hover:bg-muted"
           >
-            Cancel
+            {t("cancel")}
           </Button>
           <Button
             variant="ghost"

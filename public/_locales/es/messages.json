@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "Guía del usuario"
+  },
+  "addSiteRule": {
+    "message": "+ Añadir regla de sitio"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Añadir una nota (ej., compras, factura)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Sitio web activo detectado"
+  },
+  "deleteSiteRule": {
+    "message": "Eliminar regla de sitio"
+  },
+  "editNote": {
+    "message": "Editar nota"
+  },
+  "editSiteRule": {
+    "message": "Editar regla de sitio"
+  },
+  "fillOnPage": {
+    "message": "Rellenar en la página"
+  },
+  "filled": {
+    "message": "Rellenado"
+  },
+  "generateAndFill": {
+    "message": "Generar y rellenar"
+  },
+  "importMerge": {
+    "message": "Combinar"
+  },
+  "importPreviewFullNote": {
+    "message": "Elige si deseas combinar esta copia de seguridad o reemplazar los datos actuales."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Se detectó un archivo antiguo. Se restaurarán ajustes y preajustes."
+  },
+  "importPreviewTitle": {
+    "message": "Vista previa de importación"
+  },
+  "importReplace": {
+    "message": "Reemplazar"
+  },
+  "keyboardShortcuts": {
+    "message": "Atajos de teclado"
+  },
+  "mainAccountLabel": {
+    "message": "Cuenta principal:"
+  },
+  "noSiteRules": {
+    "message": "Aún no hay reglas de sitio"
+  },
+  "noteForAlias": {
+    "message": "Nota para $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Vista previa:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Usado anteriormente en este sitio"
+  },
+  "removePreset": {
+    "message": "Eliminar preajuste"
+  },
+  "ruleActiveAccount": {
+    "message": "Cuenta activa"
+  },
+  "ruleModeNew": {
+    "message": "Siempre nuevo"
+  },
+  "ruleModeReuse": {
+    "message": "Reutilizar anterior"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Sitio (ej., github.com)"
+  },
+  "saveNote": {
+    "message": "Guardar nota"
+  },
+  "saveRule": {
+    "message": "Guardar regla"
+  },
+  "saveSiteRule": {
+    "message": "Guardar regla de sitio"
+  },
+  "shortcutCloseModal": {
+    "message": "Cerrar ajustes o ventana"
+  },
+  "shortcutContextAnywhere": {
+    "message": "En cualquier lugar"
+  },
+  "shortcutContextCustomTag": {
+    "message": "En el campo de etiqueta"
+  },
+  "shortcutContextModal": {
+    "message": "En ajustes o ventana QR"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Generar alias con etiqueta"
+  },
+  "shortcutOpenSettings": {
+    "message": "Abrir ajustes"
+  },
+  "siteRuleForHost": {
+    "message": "Regla para $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Mes"
+  },
+  "timelineToday": {
+    "message": "Hoy"
+  },
+  "timelineWeek": {
+    "message": "Semana"
+  },
+  "toastCopiedNoField": {
+    "message": "Copiado $EMAIL$ (sin campo de correo en la página)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "Rellenado $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Nota guardada"
+  },
+  "toastRuleDeleted": {
+    "message": "Regla eliminada"
+  },
+  "toastRuleSaved": {
+    "message": "Regla guardada"
+  },
+  "websiteRules": {
+    "message": "Reglas por sitio web"
+  },
+  "websiteRulesDescription": {
+    "message": "Define una etiqueta, cuenta y reutilización preferidas para cada dominio."
+  },
+  "commandGenerateAndFill": {
+    "message": "Generar y rellenar un alias para el sitio actual"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Generar y rellenar alias del sitio"
+  },
+  "shortcutContextWebpage": {
+    "message": "En cualquier campo de correo web"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Sufijo de etiqueta de regla"
+  },
+  "suggestRulePrompt": {
+    "message": "¿Guardar +$TAG$ como regla para $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Activo"
+  },
+  "statusArchived": {
+    "message": "Archivado"
+  },
+  "statusBurned": {
+    "message": "Bloqueado"
+  },
+  "allStatuses": {
+    "message": "Todos los estados"
+  },
+  "copyGmailFilter": {
+    "message": "Copiar filtro de Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Estado del alias actualizado"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Filtro de Gmail copiado"
+  },
+  "websitesTab": {
+    "message": "Sitios"
+  },
+  "noSiteStatsYet": {
+    "message": "Aún no hay uso de sitios registrado"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias marcados como bloqueados",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Exportar cifrado"
+  },
+  "toastEncryptedExported": {
+    "message": "Copia cifrada exportada"
+  },
+  "passphraseActionFailed": {
+    "message": "No se pudo cifrar la copia de seguridad"
+  },
+  "incorrectPassphraseError": {
+    "message": "Contraseña incorrecta o archivo dañado"
+  },
+  "passphraseRequiredError": {
+    "message": "Por favor ingresa una contraseña"
+  },
+  "passphraseMismatchError": {
+    "message": "Las contraseñas no coinciden"
+  },
+  "encryptBackupTitle": {
+    "message": "Cifrar copia de seguridad"
+  },
+  "decryptBackupTitle": {
+    "message": "Desbloquear copia cifrada"
+  },
+  "encryptBackupDescription": {
+    "message": "Protegido localmente con AES-256-GCM. Recuerda esta contraseña para restaurar."
+  },
+  "decryptBackupDescription": {
+    "message": "Ingresa la contraseña usada al exportar esta copia cifrada."
+  },
+  "passphrasePlaceholder": {
+    "message": "Contraseña"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Confirmar contraseña"
+  },
+  "unlockBackup": {
+    "message": "Desbloquear"
   }
 }

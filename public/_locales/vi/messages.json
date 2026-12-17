@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "Hướng dẫn sử dụng"
+  },
+  "addSiteRule": {
+    "message": "+ Thêm quy tắc trang"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Thêm ghi chú (ví dụ: thanh toán, đăng ký)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Website đang mở"
+  },
+  "deleteSiteRule": {
+    "message": "Xóa quy tắc trang"
+  },
+  "editNote": {
+    "message": "Sửa ghi chú"
+  },
+  "editSiteRule": {
+    "message": "Sửa quy tắc trang"
+  },
+  "fillOnPage": {
+    "message": "Điền vào trang"
+  },
+  "filled": {
+    "message": "Đã điền"
+  },
+  "generateAndFill": {
+    "message": "Tạo & Điền"
+  },
+  "importMerge": {
+    "message": "Gộp dữ liệu"
+  },
+  "importPreviewFullNote": {
+    "message": "Chọn gộp bản sao lưu này với dữ liệu hiện tại hoặc thay thế toàn bộ."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Đã nhận diện tệp cài đặt cũ. Cài đặt và preset sẽ được khôi phục."
+  },
+  "importPreviewTitle": {
+    "message": "Xem trước khi nhập"
+  },
+  "importReplace": {
+    "message": "Thay thế"
+  },
+  "keyboardShortcuts": {
+    "message": "Phím tắt"
+  },
+  "mainAccountLabel": {
+    "message": "Tài khoản chính:"
+  },
+  "noSiteRules": {
+    "message": "Chưa có quy tắc website nào"
+  },
+  "noteForAlias": {
+    "message": "Ghi chú cho $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Xem trước:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Đã dùng trước đây trên trang này"
+  },
+  "removePreset": {
+    "message": "Xóa preset"
+  },
+  "ruleActiveAccount": {
+    "message": "Tài khoản đang dùng"
+  },
+  "ruleModeNew": {
+    "message": "Luôn tạo mới"
+  },
+  "ruleModeReuse": {
+    "message": "Dùng lại bí danh cũ"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Trang web (vd: github.com)"
+  },
+  "saveNote": {
+    "message": "Lưu ghi chú"
+  },
+  "saveRule": {
+    "message": "Lưu quy tắc"
+  },
+  "saveSiteRule": {
+    "message": "Lưu quy tắc trang"
+  },
+  "shortcutCloseModal": {
+    "message": "Đóng cài đặt hoặc hộp thoại"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Mọi nơi"
+  },
+  "shortcutContextCustomTag": {
+    "message": "Trong ô nhập thẻ tùy chỉnh"
+  },
+  "shortcutContextModal": {
+    "message": "Trong cài đặt hoặc mã QR"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Tạo bí danh với thẻ tùy chỉnh"
+  },
+  "shortcutOpenSettings": {
+    "message": "Mở cài đặt"
+  },
+  "siteRuleForHost": {
+    "message": "Quy tắc cho $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Tháng"
+  },
+  "timelineToday": {
+    "message": "Hôm nay"
+  },
+  "timelineWeek": {
+    "message": "Tuần"
+  },
+  "toastCopiedNoField": {
+    "message": "Đã sao chép $EMAIL$ (không thấy ô email trên trang)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "Đã điền $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Đã lưu ghi chú"
+  },
+  "toastRuleDeleted": {
+    "message": "Đã xóa quy tắc trang"
+  },
+  "toastRuleSaved": {
+    "message": "Đã lưu quy tắc trang"
+  },
+  "websiteRules": {
+    "message": "Quy tắc theo website"
+  },
+  "websiteRulesDescription": {
+    "message": "Đặt thẻ ưu tiên, tài khoản và cách dùng lại bí danh cho từng tên miền."
+  },
+  "commandGenerateAndFill": {
+    "message": "Tạo và điền alias cho trang web hiện tại"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Tạo & điền alias trang web"
+  },
+  "shortcutContextWebpage": {
+    "message": "Trên ô email ở trang web bất kỳ"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Hậu tố theo tag rule"
+  },
+  "suggestRulePrompt": {
+    "message": "Lưu +$TAG$ làm rule cho $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Đang dùng"
+  },
+  "statusArchived": {
+    "message": "Lưu trữ"
+  },
+  "statusBurned": {
+    "message": "Đã chặn"
+  },
+  "allStatuses": {
+    "message": "Mọi trạng thái"
+  },
+  "copyGmailFilter": {
+    "message": "Sao chép bộ lọc Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Đã cập nhật trạng thái alias"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Đã sao chép chuỗi lọc Gmail"
+  },
+  "websitesTab": {
+    "message": "Trang web"
+  },
+  "noSiteStatsYet": {
+    "message": "Chưa có thống kê trang web nào"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias đang đánh dấu đã chặn",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Xuất bản mã hóa"
+  },
+  "toastEncryptedExported": {
+    "message": "Đã xuất bản sao lưu mã hóa"
+  },
+  "passphraseActionFailed": {
+    "message": "Không thể mã hóa bản sao lưu"
+  },
+  "incorrectPassphraseError": {
+    "message": "Sai mật khẩu hoặc tệp sao lưu bị hỏng"
+  },
+  "passphraseRequiredError": {
+    "message": "Vui lòng nhập mật khẩu"
+  },
+  "passphraseMismatchError": {
+    "message": "Mật khẩu xác nhận không khớp"
+  },
+  "encryptBackupTitle": {
+    "message": "Mã hóa bản sao lưu"
+  },
+  "decryptBackupTitle": {
+    "message": "Mở khóa bản sao lưu mã hóa"
+  },
+  "encryptBackupDescription": {
+    "message": "Mã hóa cục bộ bằng AES-256-GCM. Hãy ghi nhớ mật khẩu này để khôi phục sau."
+  },
+  "decryptBackupDescription": {
+    "message": "Nhập mật khẩu đã dùng khi xuất bản sao lưu mã hóa này."
+  },
+  "passphrasePlaceholder": {
+    "message": "Mật khẩu bảo vệ"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Nhập lại mật khẩu"
+  },
+  "unlockBackup": {
+    "message": "Mở khóa"
   }
 }

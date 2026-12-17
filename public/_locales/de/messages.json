@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "Benutzerhandbuch"
+  },
+  "addSiteRule": {
+    "message": "+ Website-Regel hinzufügen"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Notiz hinzufügen (z. B. Rechnung, Anmeldung)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Aktive Website erkannt"
+  },
+  "deleteSiteRule": {
+    "message": "Website-Regel löschen"
+  },
+  "editNote": {
+    "message": "Notiz bearbeiten"
+  },
+  "editSiteRule": {
+    "message": "Website-Regel bearbeiten"
+  },
+  "fillOnPage": {
+    "message": "Auf Seite ausfüllen"
+  },
+  "filled": {
+    "message": "Ausgefüllt"
+  },
+  "generateAndFill": {
+    "message": "Erstellen & Ausfüllen"
+  },
+  "importMerge": {
+    "message": "Zusammenführen"
+  },
+  "importPreviewFullNote": {
+    "message": "Wählen Sie, ob dieses Backup zusammengeführt oder ersetzt werden soll."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Ältere Einstellungsdatei erkannt. Einstellungen und Presets werden wiederhergestellt."
+  },
+  "importPreviewTitle": {
+    "message": "Importvorschau"
+  },
+  "importReplace": {
+    "message": "Ersetzen"
+  },
+  "keyboardShortcuts": {
+    "message": "Tastenkürzel"
+  },
+  "mainAccountLabel": {
+    "message": "Hauptkonto:"
+  },
+  "noSiteRules": {
+    "message": "Noch keine Website-Regeln"
+  },
+  "noteForAlias": {
+    "message": "Notiz für $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Vorschau:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Zuvor auf dieser Website verwendet"
+  },
+  "removePreset": {
+    "message": "Preset entfernen"
+  },
+  "ruleActiveAccount": {
+    "message": "Aktives Konto"
+  },
+  "ruleModeNew": {
+    "message": "Immer neu"
+  },
+  "ruleModeReuse": {
+    "message": "Vorherigen wiederverwenden"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Website (z. B. github.com)"
+  },
+  "saveNote": {
+    "message": "Notiz speichern"
+  },
+  "saveRule": {
+    "message": "Regel speichern"
+  },
+  "saveSiteRule": {
+    "message": "Website-Regel speichern"
+  },
+  "shortcutCloseModal": {
+    "message": "Einstellungen oder Dialog schließen"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Überall"
+  },
+  "shortcutContextCustomTag": {
+    "message": "Im Tag-Eingabefeld"
+  },
+  "shortcutContextModal": {
+    "message": "In Einstellungen oder QR-Dialog"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Alias mit eigenem Tag erstellen"
+  },
+  "shortcutOpenSettings": {
+    "message": "Einstellungen öffnen"
+  },
+  "siteRuleForHost": {
+    "message": "Regel für $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Monat"
+  },
+  "timelineToday": {
+    "message": "Heute"
+  },
+  "timelineWeek": {
+    "message": "Woche"
+  },
+  "toastCopiedNoField": {
+    "message": "$EMAIL$ kopiert (kein E-Mail-Feld gefunden)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "$EMAIL$ ausgefüllt",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Notiz gespeichert"
+  },
+  "toastRuleDeleted": {
+    "message": "Website-Regel gelöscht"
+  },
+  "toastRuleSaved": {
+    "message": "Website-Regel gespeichert"
+  },
+  "websiteRules": {
+    "message": "Website-Alias-Regeln"
+  },
+  "websiteRulesDescription": {
+    "message": "Bevorzugten Tag, Konto und Wiederverwendung pro Domain festlegen."
+  },
+  "commandGenerateAndFill": {
+    "message": "Alias für aktuelle Website generieren und einfügen"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Website-Alias generieren & einfügen"
+  },
+  "shortcutContextWebpage": {
+    "message": "In jedem E-Mail-Feld einer Website"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Regel-Tag-Suffix"
+  },
+  "suggestRulePrompt": {
+    "message": "+$TAG$ als Regel für $HOST$ speichern?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Aktiv"
+  },
+  "statusArchived": {
+    "message": "Archiviert"
+  },
+  "statusBurned": {
+    "message": "Verbrannt"
+  },
+  "allStatuses": {
+    "message": "Alle Status"
+  },
+  "copyGmailFilter": {
+    "message": "Gmail-Filter kopieren"
+  },
+  "toastStatusUpdated": {
+    "message": "Alias-Status aktualisiert"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Gmail-Filterabfrage kopiert"
+  },
+  "websitesTab": {
+    "message": "Websites"
+  },
+  "noSiteStatsYet": {
+    "message": "Noch keine Website-Nutzung erfasst"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ Alias(se) als verbrannt markiert",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Verschlüsselt exportieren"
+  },
+  "toastEncryptedExported": {
+    "message": "Verschlüsseltes Backup exportiert"
+  },
+  "passphraseActionFailed": {
+    "message": "Backup konnte nicht verschlüsselt werden"
+  },
+  "incorrectPassphraseError": {
+    "message": "Falsche Passphrase oder beschädigtes Backup"
+  },
+  "passphraseRequiredError": {
+    "message": "Bitte Passphrase eingeben"
+  },
+  "passphraseMismatchError": {
+    "message": "Passphrasen stimmen nicht überein"
+  },
+  "encryptBackupTitle": {
+    "message": "Backup verschlüsseln"
+  },
+  "decryptBackupTitle": {
+    "message": "Verschlüsseltes Backup entsperren"
+  },
+  "encryptBackupDescription": {
+    "message": "Lokal mit AES-256-GCM geschützt. Passphrase für die Wiederherstellung merken."
+  },
+  "decryptBackupDescription": {
+    "message": "Geben Sie die Passphrase dieses verschlüsselten Backups ein."
+  },
+  "passphrasePlaceholder": {
+    "message": "Passphrase"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Passphrase bestätigen"
+  },
+  "unlockBackup": {
+    "message": "Entsperren"
   }
 }

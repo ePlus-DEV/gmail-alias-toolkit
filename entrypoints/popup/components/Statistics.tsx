@@ -3,8 +3,20 @@ import type { ReactNode } from "react";
 import { BarChart3, Check, Clock, Mail, Tags } from "lucide-react";
 import { AnimatedNumber } from "src/components/motion/animated-number";
 import Button from "./Button";
-import { getAccountStorageKey } from "../utils";
+import {
+  filterAliasesForAccount,
+  getAccountStorageKey,
+  resolveActiveAccountEmail,
+  type StoredAliasEntry,
+} from "../utils";
+import { parseStoredAliases } from "src/services/aliasHistoryService";
 import { t } from "../../../lib/i18n";
+
+interface WebsiteInsight {
+  website: string;
+  count: number;
+  burnedCount: number;
+}
 
 interface Stats {
   totalGenerated: number;
@@ -14,16 +26,14 @@ interface Stats {
   createdThisMonth: number;
   totalTags: number;
   tags: Record<string, number>;
-  recent: { timestamp: number }[];
+  recent: StoredAliasEntry[];
+  topWebsites: WebsiteInsight[];
+  burnedTotal: number;
 }
 
 interface StoredAccount {
   email: string;
   isActive: boolean;
-}
-
-interface RecentAlias {
-  timestamp: number;
 }
 
 type StorageChanges = Record<
@@ -89,14 +99,14 @@ function TimelineChart({
       </defs>
 
       {[
-        { label: "Today", value: today, x: padding },
+        { label: t("timelineToday"), value: today, x: padding },
         {
-          label: "Week",
+          label: t("timelineWeek"),
           value: week,
           x: padding + barWidth + spacing,
         },
         {
-          label: "Month",
+          label: t("timelineMonth"),
           value: month,
           x: padding + (barWidth + spacing) * 2,
         },
@@ -233,7 +243,76 @@ function TagChart({ tags }: { tags: Record<string, number> }) {
   );
 }
 
-/** Main statistics panel component with tabbed view for metrics, timeline, and tags. */
+/** Summarizes website usage counts and burned aliases from account history. */
+function computeWebsiteInsights(recent: StoredAliasEntry[]): {
+  topWebsites: WebsiteInsight[];
+  burnedTotal: number;
+} {
+  const bySite = new Map<string, { count: number; burnedCount: number }>();
+  let burnedTotal = 0;
+
+  for (const item of recent) {
+    if (item.status === "burned") burnedTotal += 1;
+    if (!item.website) continue;
+    const prev = bySite.get(item.website) || { count: 0, burnedCount: 0 };
+    bySite.set(item.website, {
+      count: prev.count + (item.useCount ?? 1),
+      burnedCount: prev.burnedCount + (item.status === "burned" ? 1 : 0),
+    });
+  }
+
+  const topWebsites = Array.from(bySite.entries())
+    .map(([website, data]) => ({ website, ...data }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  return { topWebsites, burnedTotal };
+}
+
+/** Renders local website insights and lifecycle counts in the Statistics panel. */
+function WebsitesInsightPanel({
+  topWebsites,
+  burnedTotal,
+}: {
+  topWebsites: WebsiteInsight[];
+  burnedTotal: number;
+}) {
+  if (topWebsites.length === 0 && burnedTotal === 0) {
+    return (
+      <div className="flex h-24 items-center justify-center text-xs text-muted-foreground">
+        {t("noSiteStatsYet")}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {topWebsites.map((item) => (
+        <div
+          key={item.website}
+          className="flex items-center justify-between gap-2 text-xs"
+        >
+          <span className="truncate font-medium text-foreground">
+            {item.website}
+          </span>
+          <span className="shrink-0 text-muted-foreground">
+            {t("totalCount", String(item.count))}
+            {item.burnedCount > 0
+              ? ` · ${item.burnedCount} ${t("statusBurned")}`
+              : ""}
+          </span>
+        </div>
+      ))}
+      {burnedTotal > 0 && (
+        <div className="border-t border-border pt-2 text-[11px] text-muted-foreground">
+          {t("burnedAliasesSummary", String(burnedTotal))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Main statistics panel component with tabbed view for metrics, timeline, tags, and websites. */
 export default function Statistics() {
   const [stats, setStats] = useState<Stats>({
     totalGenerated: 0,
@@ -244,40 +323,45 @@ export default function Statistics() {
     totalTags: 0,
     tags: {},
     recent: [],
+    topWebsites: [],
+    burnedTotal: 0,
   });
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"metrics" | "timeline" | "tags">(
-    "metrics",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "metrics" | "timeline" | "tags" | "websites"
+  >("metrics");
 
   /** Loads active email account and fetches associated statistics from storage. */
   const loadActiveEmailAndStats = async () => {
-    const accountResult = await browser.storage.local.get([
+    const accountResult = (await browser.storage.local.get([
       "email_accounts",
       "base_email",
-    ]);
-    let email = "your.email@gmail.com";
-
-    if (
-      accountResult.email_accounts &&
-      Array.isArray(accountResult.email_accounts)
-    ) {
-      const activeAccount = (
-        accountResult.email_accounts as StoredAccount[]
-      ).find((acc) => acc.isActive);
-      if (activeAccount) {
-        email = activeAccount.email;
-      }
-    } else if (accountResult.base_email) {
-      email = accountResult.base_email as string;
-    }
+    ])) as {
+      email_accounts?: StoredAccount[];
+      base_email?: string;
+    };
+    const email = resolveActiveAccountEmail(accountResult);
 
     const historyKey = getAccountStorageKey(email, "gmail_alias_recent");
     const statsKey = getAccountStorageKey(email, "alias_stats");
 
-    const result = await browser.storage.local.get([historyKey, statsKey]);
-    const recent = (result[historyKey] || []) as RecentAlias[];
-    const savedStats = (result[statsKey] || { total: 0, tags: {} }) as {
+    const result = (await browser.storage.local.get([
+      historyKey,
+      statsKey,
+      "gmail_alias_recent",
+      "alias_stats",
+    ])) as Record<string, unknown>;
+    const rawRecent =
+      result[historyKey] !== undefined
+        ? result[historyKey]
+        : result.gmail_alias_recent;
+    const recent = filterAliasesForAccount(
+      parseStoredAliases(rawRecent),
+      email,
+    );
+    const savedStats = ((result[statsKey] !== undefined
+      ? result[statsKey]
+      : result.alias_stats) || { total: 0, tags: {} }) as {
       total: number;
       tags: Record<string, number>;
     };
@@ -303,6 +387,7 @@ export default function Statistics() {
         ? Object.entries(tags).sort((a, b) => b[1] - a[1])[0][0]
         : "-";
     const totalTags = Object.keys(tags).length;
+    const { topWebsites, burnedTotal } = computeWebsiteInsights(recent);
 
     setStats({
       totalGenerated: savedStats.total || 0,
@@ -313,6 +398,8 @@ export default function Statistics() {
       totalTags,
       tags,
       recent,
+      topWebsites,
+      burnedTotal,
     });
   };
 
@@ -327,14 +414,16 @@ export default function Statistics() {
 
     /** Handles storage changes and reloads stats if relevant keys change. */
     const handleStorageChange = (changes: StorageChanges) => {
-      if (changes.email_accounts) {
+      if (changes.email_accounts || changes.base_email) {
         loadActiveEmailAndStats();
       } else {
         const changedKeys = Object.keys(changes);
         const relevantChange = changedKeys.some(
           (key) =>
             key.startsWith("gmail_alias_recent_") ||
-            key.startsWith("alias_stats_"),
+            key.startsWith("alias_stats_") ||
+            key === "gmail_alias_recent" ||
+            key === "alias_stats",
         );
         if (relevantChange) {
           loadActiveEmailAndStats();
@@ -398,6 +487,7 @@ export default function Statistics() {
             ...(Object.keys(stats.tags).length >= 2
               ? [{ label: t("tagsTab"), value: "tags" as const }]
               : []),
+            { label: t("websitesTab"), value: "websites" },
           ] as const
         ).map((tab) => (
           <button
@@ -462,6 +552,15 @@ export default function Statistics() {
       {activeTab === "tags" && (
         <div className="bg-card/85 p-3 rounded-xl border border-border">
           <TagChart tags={stats.tags} />
+        </div>
+      )}
+
+      {activeTab === "websites" && (
+        <div className="bg-card/85 p-3 rounded-xl border border-border">
+          <WebsitesInsightPanel
+            topWebsites={stats.topWebsites}
+            burnedTotal={stats.burnedTotal}
+          />
         </div>
       )}
     </div>

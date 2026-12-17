@@ -22,6 +22,16 @@ export function normalizeHostname(urlOrHostname: string): string | null {
   }
 
   const value = urlOrHostname.toLowerCase().trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) && !/^https?:\/\//i.test(value)) {
+    return null;
+  }
+  if (
+    /^(about|blob|chrome|chrome-extension|data|edge|file|javascript|mailto|moz-extension|opera|safari-extension):/i.test(
+      value,
+    )
+  ) {
+    return null;
+  }
   const result = parse(value, { allowPrivateDomains: true });
 
   if (!result.hostname) return null;

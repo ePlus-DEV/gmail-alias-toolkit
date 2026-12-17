@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "Podręcznik użytkownika"
+  },
+  "addSiteRule": {
+    "message": "+ Dodaj regułę strony"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Dodaj notatkę (np. płatności, zakupy)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Wykryta aktywna strona"
+  },
+  "deleteSiteRule": {
+    "message": "Usuń regułę strony"
+  },
+  "editNote": {
+    "message": "Edytuj notatkę"
+  },
+  "editSiteRule": {
+    "message": "Edytuj regułę strony"
+  },
+  "fillOnPage": {
+    "message": "Wypełnij na stronie"
+  },
+  "filled": {
+    "message": "Wypełniono"
+  },
+  "generateAndFill": {
+    "message": "Generuj i wypełnij"
+  },
+  "importMerge": {
+    "message": "Scal"
+  },
+  "importPreviewFullNote": {
+    "message": "Wybierz, czy scalić tę kopię zapasową z obecnymi danymi, czy je zastąpić."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Wykryto starszy plik ustawień. Ustawienia i presety zostaną przywrócone."
+  },
+  "importPreviewTitle": {
+    "message": "Podgląd importu"
+  },
+  "importReplace": {
+    "message": "Zastąp"
+  },
+  "keyboardShortcuts": {
+    "message": "Skróty klawiszowe"
+  },
+  "mainAccountLabel": {
+    "message": "Konto główne:"
+  },
+  "noSiteRules": {
+    "message": "Brak reguł stron"
+  },
+  "noteForAlias": {
+    "message": "Notatka dla $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Podgląd:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Użyto wcześniej na tej stronie"
+  },
+  "removePreset": {
+    "message": "Usuń preset"
+  },
+  "ruleActiveAccount": {
+    "message": "Aktywne konto"
+  },
+  "ruleModeNew": {
+    "message": "Zawsze nowy"
+  },
+  "ruleModeReuse": {
+    "message": "Użyj poprzedniego"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Strona (np. github.com)"
+  },
+  "saveNote": {
+    "message": "Zapisz notatkę"
+  },
+  "saveRule": {
+    "message": "Zapisz regułę"
+  },
+  "saveSiteRule": {
+    "message": "Zapisz regułę strony"
+  },
+  "shortcutCloseModal": {
+    "message": "Zamknij ustawienia lub okno"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Wszędzie"
+  },
+  "shortcutContextCustomTag": {
+    "message": "W polu własnego tagu"
+  },
+  "shortcutContextModal": {
+    "message": "W ustawieniach lub oknie QR"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Wygeneruj alias z własnym tagiem"
+  },
+  "shortcutOpenSettings": {
+    "message": "Otwórz ustawienia"
+  },
+  "siteRuleForHost": {
+    "message": "Reguła dla $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Miesiąc"
+  },
+  "timelineToday": {
+    "message": "Dziś"
+  },
+  "timelineWeek": {
+    "message": "Tydzień"
+  },
+  "toastCopiedNoField": {
+    "message": "Skopiowano $EMAIL$ (brak pola e-mail na stronie)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "Wypełniono $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Zapisano notatkę"
+  },
+  "toastRuleDeleted": {
+    "message": "Usunięto regułę strony"
+  },
+  "toastRuleSaved": {
+    "message": "Zapisano regułę strony"
+  },
+  "websiteRules": {
+    "message": "Reguły aliasów dla stron"
+  },
+  "websiteRulesDescription": {
+    "message": "Ustaw preferowany tag, konto i sposób ponownego użycia dla domen."
+  },
+  "commandGenerateAndFill": {
+    "message": "Wygeneruj i wpisz alias dla bieżącej strony"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Wygeneruj i wpisz alias strony"
+  },
+  "shortcutContextWebpage": {
+    "message": "Na dowolnym polu e-mail strony"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Sufiks tagu reguły"
+  },
+  "suggestRulePrompt": {
+    "message": "Zapisać +$TAG$ jako regułę dla $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Aktywny"
+  },
+  "statusArchived": {
+    "message": "Zarchiwizowany"
+  },
+  "statusBurned": {
+    "message": "Spalony"
+  },
+  "allStatuses": {
+    "message": "Wszystkie statusy"
+  },
+  "copyGmailFilter": {
+    "message": "Kopiuj filtr Gmaila"
+  },
+  "toastStatusUpdated": {
+    "message": "Zaktualizowano status aliasu"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Skopiowano filtr Gmaila"
+  },
+  "websitesTab": {
+    "message": "Strony"
+  },
+  "noSiteStatsYet": {
+    "message": "Brak zapisanych statystyk stron"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias(ów) oznaczono jako spalone",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Eksportuj zaszyfrowany"
+  },
+  "toastEncryptedExported": {
+    "message": "Wyeksportowano zaszyfrowaną kopię"
+  },
+  "passphraseActionFailed": {
+    "message": "Nie udało się zaszyfrować kopii"
+  },
+  "incorrectPassphraseError": {
+    "message": "Błędne hasło lub uszkodzona kopia"
+  },
+  "passphraseRequiredError": {
+    "message": "Wpisz hasło"
+  },
+  "passphraseMismatchError": {
+    "message": "Hasła nie są zgodne"
+  },
+  "encryptBackupTitle": {
+    "message": "Zaszyfruj kopię"
+  },
+  "decryptBackupTitle": {
+    "message": "Odblokuj zaszyfrowaną kopię"
+  },
+  "encryptBackupDescription": {
+    "message": "Chronione lokalnie za pomocą AES-256-GCM. Zapamiętaj hasło do przywrócenia."
+  },
+  "decryptBackupDescription": {
+    "message": "Podaj hasło użyte podczas eksportu tej kopii zapasowej."
+  },
+  "passphrasePlaceholder": {
+    "message": "Hasło"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Potwierdź hasło"
+  },
+  "unlockBackup": {
+    "message": "Odblokuj"
   }
 }

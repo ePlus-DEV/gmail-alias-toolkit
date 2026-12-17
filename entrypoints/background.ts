@@ -1,22 +1,35 @@
 import {
+  filterAliasesForAccount,
+  generateAlias,
+  generateRandomString,
   getAccountStorageKey,
+  getDotVariationCandidates,
   getLegacyAccountStorageKey,
+  isGmailDomain,
+  resolveActiveAccountEmail,
+  validateEmail,
+  type RandomFormat,
 } from "./popup/utils";
 import { t } from "../lib/i18n";
+import { normalizeHostname } from "../src/utils/hostnameNormalizer";
+import {
+  generateSuggestionsForWebsite,
+  getPreviousAliasForWebsite,
+  saveWebsiteAlias,
+} from "../src/services/websiteAliasService";
+import {
+  getWebsiteRuleForUrl,
+  WEBSITE_RULES_KEY,
+} from "../src/services/siteRulesService";
+import {
+  parseStoredAliases,
+  saveAliasesToAccountHistory,
+  type AliasStats,
+} from "../src/services/aliasHistoryService";
 
 interface EmailAccount {
   email: string;
   isActive?: boolean;
-}
-
-interface Alias {
-  email: string;
-  timestamp: number;
-}
-
-interface AliasStats {
-  total: number;
-  tags: Record<string, number>;
 }
 
 interface Preset {
@@ -26,37 +39,85 @@ interface Preset {
 
 interface AppSettings {
   customPresets?: Preset[];
-  randomFormat?: "private-mail" | "alphanumeric" | "words" | "timestamp";
+  randomFormat?: RandomFormat;
   maxHistory?: number;
   badgeDisplay?: "none" | "total" | "all-time" | "today" | "week";
 }
 
-/** Get active email account from storage result. */
-function getActiveEmail(
-  accountResult: { email_accounts?: EmailAccount[]; base_email?: string },
-  fallback = "your.email@gmail.com",
+type DynamicContextMenus = typeof browser.contextMenus & {
+  onShown?: {
+    addListener(
+      listener: (info: { pageUrl?: string }) => void | Promise<void>,
+    ): void;
+  };
+  refresh?: () => void | Promise<void>;
+};
+
+const DYNAMIC_WEBSITE_ITEM_IDS = [
+  "website-loading",
+  "website-suggestion-0",
+  "website-suggestion-1",
+  "website-suggestion-2",
+];
+
+/** Extracts the preset tag from a context menu item ID (`tag-<idx>::<tag>` or legacy `tag-<tag>`). */
+function extractPresetTagFromMenuId(menuItemId: string): string {
+  const withoutPrefix = menuItemId.slice("tag-".length);
+  const delimiterIndex = withoutPrefix.indexOf("::");
+  return delimiterIndex >= 0
+    ? withoutPrefix.slice(delimiterIndex + 2)
+    : withoutPrefix;
+}
+
+/** Generates an email address for non-website context menu items. */
+function generateEmailForMenuItem(
+  menuItemId: string,
+  baseEmail: string,
+  format: RandomFormat = "private-mail",
 ): string {
-  if (
-    accountResult.email_accounts &&
-    Array.isArray(accountResult.email_accounts)
-  ) {
-    const activeAccount = accountResult.email_accounts.find(
-      (acc) => acc.isActive,
-    );
-    if (activeAccount) return activeAccount.email;
+  if (!validateEmail(baseEmail).isValid) return "";
+  const [username, domain] = baseEmail.trim().split("@");
+  if (!username || !domain) return "";
+
+  if (menuItemId === "fill-random-email") {
+    return generateAlias(baseEmail, generateRandomString(format)) || "";
   }
-  return accountResult.base_email || fallback;
+  if (menuItemId.startsWith("tag-")) {
+    const tag = extractPresetTagFromMenuId(menuItemId);
+    return tag ? generateAlias(baseEmail, tag) || "" : "";
+  }
+  if (menuItemId === "trick-dot") {
+    const candidates = getDotVariationCandidates(username, 6, true);
+    const chosen = candidates[0] || username;
+    return `${chosen}@${domain}`;
+  }
+  if (menuItemId === "trick-googlemail") {
+    if (!isGmailDomain(baseEmail)) {
+      return `${username}@${domain}`;
+    }
+    const altDomain =
+      domain.toLowerCase() === "gmail.com" ? "googlemail.com" : "gmail.com";
+    return `${username}@${altDomain}`;
+  }
+  if (menuItemId === "trick-nodots") {
+    const noDots = username.replace(/\./g, "");
+    return `${noDots}@${domain}`;
+  }
+  return "";
 }
 
 export default defineBackground(() => {
-  // Create context menu on install
-  browser.runtime.onInstalled.addListener(async () => {
-    await migrateLegacyStorageKeys();
-    await createContextMenus();
-    await updateBadge();
-  });
+  let menuOperationQueue: Promise<void> = Promise.resolve();
 
-  // One-time migration from the old lossy sanitizer to the new collision-resistant key format
+  /** Serializes context menu mutations so concurrent updates never collide on IDs. */
+  function enqueueMenuOperation(task: () => Promise<void>): Promise<void> {
+    menuOperationQueue = menuOperationQueue.then(task).catch(() => {
+      // Prevent one failed menu update from breaking subsequent updates.
+    });
+    return menuOperationQueue;
+  }
+
+  /** Migrates legacy lossy account storage keys to collision-free encoded keys once. */
   async function migrateLegacyStorageKeys() {
     const { migration_legacy_keys_done, email_accounts, base_email } =
       (await browser.storage.local.get([
@@ -72,9 +133,7 @@ export default defineBackground(() => {
 
     const emails = new Set<string>();
     if (Array.isArray(email_accounts)) {
-      (email_accounts as EmailAccount[]).forEach(
-        (acc) => acc?.email && emails.add(acc.email),
-      );
+      email_accounts.forEach((acc) => acc?.email && emails.add(acc.email));
     }
     if (base_email) emails.add(base_email);
 
@@ -104,176 +163,222 @@ export default defineBackground(() => {
     await browser.storage.local.set({ migration_legacy_keys_done: true });
   }
 
-  // Recreate context menus when settings change
-  browser.storage.onChanged.addListener(async (changes) => {
-    if (changes.app_settings) {
-      await browser.contextMenus.removeAll();
-      await createContextMenus();
-      // Update badge when app_settings changes (includes showBadge toggle)
-      await updateBadge();
-    }
-
-    // Update badge when history or accounts change
-    const changedKeys = Object.keys(changes);
-    const shouldUpdateBadge = changedKeys.some(
-      (key) =>
-        key.startsWith("gmail_alias_recent_") ||
-        key.startsWith("alias_stats_") ||
-        key === "email_accounts",
-    );
-    if (shouldUpdateBadge) {
-      await updateBadge();
-    }
-  });
-
-  // Function to create context menus
+  /** Creates or rebuilds the extension context menu hierarchy. */
   async function createContextMenus() {
-    // Parent menu
-    browser.contextMenus.create({
-      id: "gmail-alias-parent",
-      title: t("extensionName"),
-      contexts: ["editable"],
-    });
+    await enqueueMenuOperation(async () => {
+      await browser.contextMenus.removeAll();
 
-    // Website-specific submenu (populated on demand)
-    browser.contextMenus.create({
-      id: "website-alias-parent",
-      parentId: "gmail-alias-parent",
-      title: t("menuForThisWebsite") || "For this website",
-      contexts: ["editable"],
-    });
-
-    // Placeholder for website suggestions (will be replaced dynamically)
-    browser.contextMenus.create({
-      id: "website-loading",
-      parentId: "website-alias-parent",
-      title: t("menuLoading") || "Loading...",
-      contexts: ["editable"],
-      enabled: false,
-    });
-
-    // Separator
-    browser.contextMenus.create({
-      id: "separator-1",
-      parentId: "gmail-alias-parent",
-      type: "separator",
-      contexts: ["editable"],
-    });
-
-    // Random email submenu
-    browser.contextMenus.create({
-      id: "fill-random-email",
-      parentId: "gmail-alias-parent",
-      title: t("menuRandomEmailAlias"),
-      contexts: ["editable"],
-    });
-
-    // Custom tag submenu - sync with user's presets
-    browser.contextMenus.create({
-      id: "custom-tag-parent",
-      parentId: "gmail-alias-parent",
-      title: t("menuCustomTags"),
-      contexts: ["editable"],
-    });
-
-    // Load custom presets from storage
-    const result = (await browser.storage.local.get("app_settings")) as {
-      app_settings?: AppSettings;
-    };
-    const customPresets: Preset[] = result.app_settings?.customPresets || [];
-
-    if (customPresets.length > 0) {
-      customPresets.forEach((preset) => {
-        browser.contextMenus.create({
-          id: `tag-${preset.tag}`,
-          parentId: "custom-tag-parent",
-          title: `${preset.label} (+${preset.tag})`,
-          contexts: ["editable"],
-        });
-      });
-    } else {
-      // Show message if no presets
       browser.contextMenus.create({
-        id: "no-presets",
-        parentId: "custom-tag-parent",
-        title: t("menuNoPresets"),
+        id: "gmail-alias-parent",
+        title: t("extensionName"),
+        contexts: ["editable"],
+      });
+
+      browser.contextMenus.create({
+        id: "website-alias-parent",
+        parentId: "gmail-alias-parent",
+        title: t("menuForThisWebsite") || "For this website",
+        contexts: ["editable"],
+      });
+
+      browser.contextMenus.create({
+        id: "website-loading",
+        parentId: "website-alias-parent",
+        title: t("menuLoading") || "Loading...",
         contexts: ["editable"],
         enabled: false,
       });
-    }
 
-    // Gmail tricks submenu
-    browser.contextMenus.create({
-      id: "gmail-tricks-parent",
-      parentId: "gmail-alias-parent",
-      title: t("menuGmailTricks"),
-      contexts: ["editable"],
-    });
+      browser.contextMenus.create({
+        id: "separator-1",
+        parentId: "gmail-alias-parent",
+        type: "separator",
+        contexts: ["editable"],
+      });
 
-    browser.contextMenus.create({
-      id: "trick-dot",
-      parentId: "gmail-tricks-parent",
-      title: t("menuDotVariation"),
-      contexts: ["editable"],
-    });
+      browser.contextMenus.create({
+        id: "fill-random-email",
+        parentId: "gmail-alias-parent",
+        title: t("menuRandomEmailAlias"),
+        contexts: ["editable"],
+      });
 
-    browser.contextMenus.create({
-      id: "trick-googlemail",
-      parentId: "gmail-tricks-parent",
-      title: t("menuGooglemailDomain"),
-      contexts: ["editable"],
-    });
+      browser.contextMenus.create({
+        id: "custom-tag-parent",
+        parentId: "gmail-alias-parent",
+        title: t("menuCustomTags"),
+        contexts: ["editable"],
+      });
 
-    browser.contextMenus.create({
-      id: "trick-nodots",
-      parentId: "gmail-tricks-parent",
-      title: t("menuRemoveAllDots"),
-      contexts: ["editable"],
+      const result = (await browser.storage.local.get("app_settings")) as {
+        app_settings?: AppSettings;
+      };
+      const customPresets: Preset[] = result.app_settings?.customPresets || [];
+
+      if (customPresets.length > 0) {
+        customPresets.forEach((preset, index) => {
+          browser.contextMenus.create({
+            id: `tag-${index}::${preset.tag}`,
+            parentId: "custom-tag-parent",
+            title: `${preset.label} (+${preset.tag})`,
+            contexts: ["editable"],
+          });
+        });
+      } else {
+        browser.contextMenus.create({
+          id: "no-presets",
+          parentId: "custom-tag-parent",
+          title: t("menuNoPresets"),
+          contexts: ["editable"],
+          enabled: false,
+        });
+      }
+
+      browser.contextMenus.create({
+        id: "gmail-tricks-parent",
+        parentId: "gmail-alias-parent",
+        title: t("menuGmailTricks"),
+        contexts: ["editable"],
+      });
+
+      browser.contextMenus.create({
+        id: "trick-dot",
+        parentId: "gmail-tricks-parent",
+        title: t("menuDotVariation"),
+        contexts: ["editable"],
+      });
+
+      browser.contextMenus.create({
+        id: "trick-googlemail",
+        parentId: "gmail-tricks-parent",
+        title: t("menuGooglemailDomain"),
+        contexts: ["editable"],
+      });
+
+      browser.contextMenus.create({
+        id: "trick-nodots",
+        parentId: "gmail-tricks-parent",
+        title: t("menuRemoveAllDots"),
+        contexts: ["editable"],
+      });
     });
   }
 
-  /** Generate random tag based on format. */
-  function generateRandomTag(format = "private-mail"): string {
-    switch (format) {
-      case "private-mail": {
-        const chars = "abcdefghijklmnopqrstuvwxyz";
-        return Array.from(
-          { length: 8 },
-          () => chars[Math.floor(Math.random() * chars.length)],
-        ).join("");
+  /** Removes dynamic website suggestion menu items before rebuilding them. */
+  async function clearDynamicWebsiteMenuItems() {
+    await Promise.all(
+      DYNAMIC_WEBSITE_ITEM_IDS.map(async (id) => {
+        try {
+          await browser.contextMenus.remove(id);
+        } catch {
+          // Item may not exist yet.
+        }
+      }),
+    );
+  }
+
+  /** Updates the "For this website" submenu for the given tab URL across Chrome and Firefox. */
+  async function syncWebsiteContextMenu(pageUrl?: string) {
+    await enqueueMenuOperation(async () => {
+      const normalized = pageUrl ? normalizeHostname(pageUrl) : null;
+      if (!pageUrl || !normalized) {
+        await clearDynamicWebsiteMenuItems();
+        try {
+          browser.contextMenus.create({
+            id: "website-loading",
+            parentId: "website-alias-parent",
+            title: t("noResultsFound") || "Unavailable on this page",
+            contexts: ["editable"],
+            enabled: false,
+          });
+        } catch {
+          // Parent menu may not exist during teardown.
+        }
+        return;
       }
-      case "alphanumeric": {
-        const alphanum = "abcdefghijklmnopqrstuvwxyz0123456789";
-        return Array.from(
-          { length: 10 },
-          () => alphanum[Math.floor(Math.random() * alphanum.length)],
-        ).join("");
+
+      const accountResult = (await browser.storage.local.get([
+        "email_accounts",
+        "base_email",
+      ])) as { email_accounts?: EmailAccount[]; base_email?: string };
+      const activeEmail = resolveActiveAccountEmail(accountResult);
+
+      if (!validateEmail(activeEmail).isValid) {
+        return;
       }
-      case "words": {
-        const words = [
-          "alpha",
-          "beta",
-          "gamma",
-          "delta",
-          "echo",
-          "foxtrot",
-          "golf",
-          "hotel",
-        ];
-        const word1 = words[Math.floor(Math.random() * words.length)];
-        const word2 = words[Math.floor(Math.random() * words.length)];
-        const num = Math.floor(Math.random() * 100);
-        return `${word1}${word2}${num}`;
+
+      const cacheResult = (await browser.storage.session?.get?.(
+        "contextMenuWebsiteCache",
+      )) as
+        | {
+            contextMenuWebsiteCache?: {
+              url: string;
+              activeEmail: string;
+              suggestions: string[];
+            };
+          }
+        | undefined;
+      const cached = cacheResult?.contextMenuWebsiteCache;
+
+      let suggestions: string[];
+      if (cached?.url === pageUrl && cached?.activeEmail === activeEmail) {
+        suggestions = cached.suggestions;
+      } else {
+        suggestions = await generateSuggestionsForWebsite(activeEmail, pageUrl);
+        if (browser.storage.session) {
+          await browser.storage.session.set({
+            contextMenuWebsiteCache: {
+              url: pageUrl,
+              activeEmail,
+              suggestions,
+            },
+          });
+        }
       }
-      default:
-        return Date.now().toString();
+
+      if (suggestions.length === 0) return;
+
+      if (browser.storage.session) {
+        await browser.storage.session.set({
+          contextMenuWebsiteSuggestions: suggestions,
+        });
+      }
+
+      await clearDynamicWebsiteMenuItems();
+
+      for (const [index, suggestion] of suggestions.slice(0, 3).entries()) {
+        browser.contextMenus.create({
+          id: `website-suggestion-${index}`,
+          parentId: "website-alias-parent",
+          title: suggestion,
+          contexts: ["editable"],
+        });
+      }
+    });
+  }
+
+  /** Syncs website context menu suggestions for the currently active browser tab. */
+  async function syncActiveTabContextMenu() {
+    try {
+      const tabs = await browser.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      await syncWebsiteContextMenu(tabs[0]?.url);
+    } catch {
+      // Silently ignore when tabs cannot be queried.
     }
   }
 
-  /** Handle website suggestion menu item. */
-  async function handleWebsiteSuggestion(menuItemId: string): Promise<string> {
-    const suggestionIndex = parseInt(
-      String(menuItemId).replace("website-suggestion-", ""),
+  /** Resolves the selected website suggestion from session storage or fallback regeneration. */
+  async function handleWebsiteSuggestion(
+    menuItemId: string,
+    pageUrl: string | undefined,
+    activeEmail: string,
+  ): Promise<string> {
+    const suggestionIndex = Number.parseInt(
+      menuItemId.replace("website-suggestion-", ""),
+      10,
     );
     const cacheResult = (await browser.storage.session?.get?.(
       "contextMenuWebsiteSuggestions",
@@ -282,103 +387,24 @@ export default defineBackground(() => {
           contextMenuWebsiteSuggestions?: string[] | undefined;
         }
       | undefined;
-    const suggestions = (cacheResult?.contextMenuWebsiteSuggestions ||
-      []) as string[];
-    return suggestions[suggestionIndex] || "";
-  }
+    const suggestions = cacheResult?.contextMenuWebsiteSuggestions || [];
+    if (suggestions[suggestionIndex]) {
+      return suggestions[suggestionIndex];
+    }
 
-  /** Generate email based on menu item. */
-  function generateEmail(
-    menuItemId: string,
-    username: string,
-    domain: string,
-    format = "private-mail",
-  ): string {
-    if (menuItemId === "fill-random-email") {
-      const randomTag = generateRandomTag(format);
-      return `${username}+${randomTag}@${domain}`;
-    }
-    if (String(menuItemId).startsWith("tag-")) {
-      const tag = String(menuItemId).replace("tag-", "");
-      return `${username}+${tag}@${domain}`;
-    }
-    if (menuItemId === "trick-dot") {
-      const pos = Math.floor(Math.random() * (username.length - 1)) + 1;
-      const dottedUsername = `${username.slice(0, pos)}.${username.slice(pos)}`;
-      return `${dottedUsername}@${domain}`;
-    }
-    if (menuItemId === "trick-googlemail") {
-      const altDomain = domain === "gmail.com" ? "googlemail.com" : "gmail.com";
-      return `${username}@${altDomain}`;
-    }
-    if (menuItemId === "trick-nodots") {
-      const noDots = username.replace(/\./g, "");
-      return `${noDots}@${domain}`;
+    if (pageUrl) {
+      const freshSuggestions = await generateSuggestionsForWebsite(
+        activeEmail,
+        pageUrl,
+      );
+      return freshSuggestions[suggestionIndex] || "";
     }
     return "";
   }
 
-  // Handle context menu clicks
-  browser.contextMenus.onClicked.addListener(async (info, tab) => {
-    if (!tab?.id) return;
-
-    const result = (await browser.storage.local.get([
-      "email_accounts",
-      "base_email",
-      "app_settings",
-    ])) as {
-      email_accounts?: EmailAccount[];
-      base_email?: string;
-      app_settings?: AppSettings;
-    };
-    const baseEmail = getActiveEmail(result);
-
-    const [username, domain] = baseEmail.split("@");
-    let emailToFill = "";
-
-    if (String(info.menuItemId).startsWith("website-suggestion-")) {
-      emailToFill = await handleWebsiteSuggestion(String(info.menuItemId));
-    } else {
-      const format = result.app_settings?.randomFormat || "private-mail";
-      emailToFill = generateEmail(
-        String(info.menuItemId),
-        username,
-        domain,
-        format,
-      );
-    }
-
-    if (emailToFill) {
-      await saveToHistory(emailToFill, result.app_settings?.maxHistory || 20);
-
-      if (String(info.menuItemId).startsWith("website-suggestion-")) {
-        try {
-          const { normalizeHostname } =
-            await import("../src/utils/hostnameNormalizer");
-          const { saveWebsiteAlias } =
-            await import("../src/services/websiteAliasService");
-          if (tab.url) {
-            const normalized = normalizeHostname(tab.url);
-            if (normalized) {
-              await saveWebsiteAlias(baseEmail, normalized, emailToFill);
-            }
-          }
-        } catch {
-          // Silently fail
-        }
-      }
-
-      browser.tabs.sendMessage(tab.id, {
-        action: "fillEmail",
-        email: emailToFill,
-      });
-    }
-  });
-
-  // Helper function to update badge
+  /** Updates the extension toolbar badge count based on user settings. */
   async function updateBadge() {
     try {
-      // Check badge display setting
       const settingsResult = (await browser.storage.local.get(
         "app_settings",
       )) as { app_settings?: AppSettings };
@@ -390,14 +416,12 @@ export default defineBackground(() => {
         return;
       }
 
-      // Get active account
       const accountResult = (await browser.storage.local.get([
         "email_accounts",
         "base_email",
       ])) as { email_accounts?: EmailAccount[]; base_email?: string };
-      const activeEmail = getActiveEmail(accountResult);
+      const activeEmail = resolveActiveAccountEmail(accountResult);
 
-      // Get history for active account
       const historyKey = getAccountStorageKey(
         activeEmail,
         "gmail_alias_recent",
@@ -406,8 +430,11 @@ export default defineBackground(() => {
       const result = (await browser.storage.local.get([
         historyKey,
         statsKey,
-      ])) as Record<string, Alias[] | AliasStats | undefined>;
-      const recentAliases = (result[historyKey] as Alias[]) || [];
+      ])) as Record<string, unknown>;
+      const recentAliases = filterAliasesForAccount(
+        parseStoredAliases(result[historyKey]),
+        activeEmail,
+      );
       const aliasStats = (result[statsKey] as AliasStats) || {
         total: 0,
         tags: {},
@@ -433,9 +460,7 @@ export default defineBackground(() => {
           break;
         }
         case "week": {
-          const weekAgo = new Date(
-            now.getTime() - 7 * 24 * 60 * 60 * 1000,
-          ).getTime();
+          const weekAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
           count = recentAliases.filter((a) => a.timestamp >= weekAgo).length;
           break;
         }
@@ -443,239 +468,345 @@ export default defineBackground(() => {
           break;
       }
 
-      // Update badge
       if (count > 0) {
         await browser.action.setBadgeText({ text: count.toString() });
-        await browser.action.setBadgeBackgroundColor({ color: "#3B82F6" }); // Blue
-        await browser.action.setBadgeTextColor({ color: "#FFFFFF" }); // White text
+        await browser.action.setBadgeBackgroundColor({ color: "#3B82F6" });
+        await browser.action.setBadgeTextColor({ color: "#FFFFFF" });
       } else {
         await browser.action.setBadgeText({ text: "" });
       }
     } catch {
-      // Silently fail
+      // Silently fail when action API is unavailable.
     }
   }
 
-  // Helper function to save email to history and stats
-  async function saveToHistory(
-    email: string,
-    maxRecent: number,
-    accountEmail?: string,
-  ) {
-    await saveAliasesToHistory([email], maxRecent, accountEmail);
-  }
-
-  /** Atomically saves a generated batch to history and statistics. */
-  async function saveAliasesToHistory(
-    emails: string[],
-    maxRecent: number,
-    accountEmail?: string,
-  ) {
-    const uniqueEmails = [...new Set(emails.filter(Boolean))];
-    if (uniqueEmails.length === 0) return;
-
-    // Get active account
-    const accountResult = (await browser.storage.local.get([
-      "email_accounts",
-      "base_email",
-    ])) as { email_accounts?: EmailAccount[]; base_email?: string };
-    const activeEmail = accountEmail?.trim() || getActiveEmail(accountResult);
-
-    // Use account-specific storage keys
-    const historyKey = getAccountStorageKey(activeEmail, "gmail_alias_recent");
-    const statsKey = getAccountStorageKey(activeEmail, "alias_stats");
-
-    // Get current history
-    const result = (await browser.storage.local.get([
-      historyKey,
-      statsKey,
-    ])) as Record<string, Alias[] | AliasStats | undefined>;
-    const recentAliases = (result[historyKey] as Alias[]) || [];
-
-    // Add the batch to history (remove duplicates, newest first).
-    const now = Date.now();
-    const newAliases: Alias[] = uniqueEmails.map((email, index) => ({
-      email,
-      timestamp: now - index,
-    }));
-    const newEmailSet = new Set(uniqueEmails);
-    const updated = [
-      ...newAliases,
-      ...recentAliases.filter((alias) => !newEmailSet.has(alias.email)),
-    ].slice(0, maxRecent);
-
-    // Update statistics
-    const stats: AliasStats = (result[statsKey] as AliasStats) || {
-      total: 0,
-      tags: {},
-    };
-    stats.total = (stats.total || 0) + uniqueEmails.length;
-
-    stats.tags = stats.tags || {};
-    uniqueEmails.forEach((email) => {
-      const tagMatch = email.match(/\+([^@]+)@/);
-      if (tagMatch) {
-        const tag = tagMatch[1];
-        stats.tags[tag] = (stats.tags[tag] || 0) + 1;
-      }
-    });
-
-    // Save to storage with account-specific keys
-    await browser.storage.local.set({
-      [historyKey]: updated,
-      [statsKey]: stats,
-    });
-
-    // Update badge
-    await updateBadge();
-  }
-
-  // Update website suggestions when context menu is shown
-  const dynamicContextMenus =
-    browser.contextMenus as typeof browser.contextMenus & {
-      onShown?: {
-        addListener(
-          listener: (info: { pageUrl?: string }) => void | Promise<void>,
-        ): void;
-      };
-      refresh?: () => void | Promise<void>;
-    };
-
-  // Update website suggestions when the context menu is shown.
-  dynamicContextMenus.onShown?.addListener(async (info) => {
+  /** Invalidates cached context-menu website suggestions after rule/account/map updates. */
+  async function invalidateWebsiteMenuCache() {
     try {
-      if (!info.pageUrl) return;
-
-      // Import services inline to avoid circular dependencies
-      const { normalizeHostname } =
-        await import("../src/utils/hostnameNormalizer");
-      const { generateSuggestionsForWebsite } =
-        await import("../src/services/websiteAliasService");
-
-      const normalized = normalizeHostname(info.pageUrl);
-      if (!normalized) return;
-
-      // Get active email
-      const accountResult = (await browser.storage.local.get([
-        "email_accounts",
-        "base_email",
-      ])) as { email_accounts?: EmailAccount[]; base_email?: string };
-      const activeEmail = getActiveEmail(accountResult);
-
-      // Check cache: use cached suggestions only if both URL and email match
-      const cacheResult = (await browser.storage.session?.get?.(
+      await browser.storage.session?.remove?.([
         "contextMenuWebsiteCache",
-      )) as
-        | {
-            contextMenuWebsiteCache?: {
-              url: string;
-              activeEmail: string;
-              suggestions: string[];
-            };
-          }
-        | undefined;
-      const cached = cacheResult?.contextMenuWebsiteCache;
-
-      let suggestions: string[];
-      if (cached?.url === info.pageUrl && cached?.activeEmail === activeEmail) {
-        suggestions = cached.suggestions;
-      } else {
-        // Generate suggestions and update cache
-        suggestions = await generateSuggestionsForWebsite(
-          activeEmail,
-          info.pageUrl,
-        );
-        if (browser.storage.session) {
-          await browser.storage.session.set({
-            contextMenuWebsiteCache: {
-              url: info.pageUrl,
-              activeEmail,
-              suggestions,
-            },
-          });
-        }
-      }
-
-      if (suggestions.length === 0) return;
-
-      // Store suggestions in session storage for retrieval in click handler
-      if (browser.storage.session) {
-        await browser.storage.session.set({
-          contextMenuWebsiteSuggestions: suggestions,
-        });
-      }
-      // Rebuild dynamic items safely. Repeated menu openings otherwise
-      // reuse the same IDs and leave stale suggestions behind.
-      const dynamicItemIds = [
-        "website-loading",
-        "website-suggestion-0",
-        "website-suggestion-1",
-        "website-suggestion-2",
-      ];
-      await Promise.all(
-        dynamicItemIds.map(async (id) => {
-          try {
-            await browser.contextMenus.remove(id);
-          } catch {
-            // The item may not exist on the first or a later menu opening.
-          }
-        }),
-      );
-
-      for (const [index, suggestion] of suggestions.slice(0, 3).entries()) {
-        const [username, domain] = suggestion.split("@");
-        browser.contextMenus.create({
-          id: `website-suggestion-${index}`,
-          parentId: "website-alias-parent",
-          title: `${username}@${domain}`,
-          contexts: ["editable"],
-        });
-      }
-
-      await dynamicContextMenus.refresh?.();
+        "contextMenuWebsiteSuggestions",
+      ]);
     } catch {
-      // Silently fail
+      // Session storage may be unavailable in some test environments.
+    }
+  }
+
+  browser.runtime.onInstalled.addListener(async () => {
+    await migrateLegacyStorageKeys();
+    await createContextMenus();
+    await syncActiveTabContextMenu();
+    await updateBadge();
+  });
+
+  browser.runtime.onStartup?.addListener(async () => {
+    await createContextMenus();
+    await syncActiveTabContextMenu();
+    await updateBadge();
+  });
+
+  browser.storage.onChanged.addListener(async (changes) => {
+    const changedKeys = Object.keys(changes);
+
+    if (changes.app_settings) {
+      await createContextMenus();
+      await syncActiveTabContextMenu();
+      await updateBadge();
+    }
+
+    const shouldUpdateBadge = changedKeys.some(
+      (key) =>
+        key.startsWith("gmail_alias_recent_") ||
+        key.startsWith("alias_stats_") ||
+        key === "email_accounts" ||
+        key === "base_email",
+    );
+    if (shouldUpdateBadge) {
+      await updateBadge();
+    }
+
+    const shouldRefreshWebsiteMenu = changedKeys.some(
+      (key) =>
+        key === "email_accounts" ||
+        key === "base_email" ||
+        key === WEBSITE_RULES_KEY ||
+        key.startsWith("website_alias_map_"),
+    );
+    if (shouldRefreshWebsiteMenu) {
+      await invalidateWebsiteMenuCache();
+      await syncActiveTabContextMenu();
     }
   });
 
-  // Handle messages from popup/content script
-  browser.runtime.onMessage.addListener(
-    async (message, sender, sendResponse) => {
-      try {
-        if (message.action === "getActiveTabUrl") {
-          const tabs = await browser.tabs.query({
-            active: true,
-            currentWindow: true,
-          });
-          const tab = tabs[0];
-          sendResponse({
-            url: tab?.url,
-            title: tab?.title,
-          });
-        } else if (message.action === "saveWebsiteAlias") {
-          // Import service inline to avoid circular dependencies
-          const { saveWebsiteAlias } =
-            await import("../src/services/websiteAliasService");
-          await saveWebsiteAlias(
-            message.email,
-            message.normalizedHostname,
-            message.alias,
-          );
-          sendResponse({ success: true });
-        } else if (message.action === "saveAliasToHistory") {
-          const settingsResult = (await browser.storage.local.get(
-            "app_settings",
-          )) as { app_settings?: AppSettings };
-          await saveToHistory(
-            message.alias,
-            settingsResult.app_settings?.maxHistory || 20,
-            message.accountEmail,
-          );
-          sendResponse({ success: true });
-        }
-      } catch (error) {
-        sendResponse({ error: String(error) });
+  browser.tabs.onActivated?.addListener(async (activeInfo) => {
+    try {
+      const tab = await browser.tabs.get(activeInfo.tabId);
+      await syncWebsiteContextMenu(tab?.url);
+    } catch {
+      // Ignore transient tab-read errors.
+    }
+  });
+
+  browser.tabs.onUpdated?.addListener(async (_tabId, changeInfo, tab) => {
+    if (!tab.active) return;
+    if (changeInfo.url || changeInfo.status === "complete") {
+      await syncWebsiteContextMenu(tab.url);
+    }
+  });
+
+  browser.windows?.onFocusChanged?.addListener(async (windowId) => {
+    if (windowId === browser.windows.WINDOW_ID_NONE) return;
+    await syncActiveTabContextMenu();
+  });
+
+  /** Resolves target account, site hostname, and alias to fill via keyboard command. */
+  async function resolveCommandFillTarget(
+    tabUrl: string | undefined,
+    baseEmail: string,
+    defaultFormat: AppSettings["randomFormat"],
+  ): Promise<{
+    targetAccount: string;
+    normalizedWebsite: string | null;
+    aliasToFill: string;
+  }> {
+    const rule = tabUrl ? await getWebsiteRuleForUrl(tabUrl) : null;
+    const targetAccount =
+      rule?.accountEmail && validateEmail(rule.accountEmail).isValid
+        ? rule.accountEmail
+        : baseEmail;
+    const normalizedWebsite = tabUrl ? normalizeHostname(tabUrl) : null;
+
+    if (tabUrl && normalizedWebsite) {
+      const prev =
+        rule?.mode === "new"
+          ? null
+          : await getPreviousAliasForWebsite(targetAccount, tabUrl);
+      if (prev?.alias) {
+        return { targetAccount, normalizedWebsite, aliasToFill: prev.alias };
       }
-    },
-  );
+      const suggestions = await generateSuggestionsForWebsite(
+        targetAccount,
+        tabUrl,
+      );
+      if (suggestions[0]) {
+        return {
+          targetAccount,
+          normalizedWebsite,
+          aliasToFill: suggestions[0],
+        };
+      }
+    }
+
+    const fallbackTag = generateRandomString(defaultFormat || "private-mail");
+    const aliasToFill = generateAlias(targetAccount, fallbackTag) || "";
+    return { targetAccount, normalizedWebsite, aliasToFill };
+  }
+
+  /** Generates or reuses a site alias and fills it into the active tab via keyboard command. */
+  async function handleGenerateAndFillCommand() {
+    const tabs = await browser.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    const activeTab = tabs[0];
+    if (!activeTab?.id) return;
+
+    const result = (await browser.storage.local.get([
+      "email_accounts",
+      "base_email",
+      "app_settings",
+    ])) as {
+      email_accounts?: EmailAccount[];
+      base_email?: string;
+      app_settings?: AppSettings;
+    };
+
+    const baseEmail = resolveActiveAccountEmail(result);
+    if (!validateEmail(baseEmail).isValid) return;
+
+    const { targetAccount, normalizedWebsite, aliasToFill } =
+      await resolveCommandFillTarget(
+        activeTab.url,
+        baseEmail,
+        result.app_settings?.randomFormat,
+      );
+    if (!aliasToFill) return;
+
+    try {
+      const response = (await browser.tabs.sendMessage(activeTab.id, {
+        action: "fillEmail",
+        email: aliasToFill,
+        copyToClipboard: true,
+      })) as { filled?: boolean } | undefined;
+
+      if (response?.filled !== false) {
+        await saveAliasesToAccountHistory([aliasToFill], {
+          maxRecent: result.app_settings?.maxHistory || 20,
+          accountEmail: targetAccount,
+          website: normalizedWebsite || undefined,
+        });
+        if (normalizedWebsite) {
+          await saveWebsiteAlias(targetAccount, normalizedWebsite, aliasToFill);
+        }
+      }
+    } catch {
+      // Content script may not be loaded on restricted browser pages.
+    }
+  }
+
+  browser.commands?.onCommand?.addListener((command) => {
+    if (command === "generate-and-fill") {
+      handleGenerateAndFillCommand().catch(() => {
+        // Silently ignore transient command errors on restricted tabs.
+      });
+    }
+  });
+
+  browser.contextMenus.onClicked.addListener(async (info, tab) => {
+    if (!tab?.id) return;
+
+    const result = (await browser.storage.local.get([
+      "email_accounts",
+      "base_email",
+      "app_settings",
+    ])) as {
+      email_accounts?: EmailAccount[];
+      base_email?: string;
+      app_settings?: AppSettings;
+    };
+    const baseEmail = resolveActiveAccountEmail(result);
+    const menuItemId = String(info.menuItemId);
+    let emailToFill = "";
+    let targetAccountEmail = baseEmail;
+
+    if (menuItemId.startsWith("website-suggestion-")) {
+      emailToFill = await handleWebsiteSuggestion(
+        menuItemId,
+        tab.url,
+        baseEmail,
+      );
+      if (tab.url) {
+        const rule = await getWebsiteRuleForUrl(tab.url);
+        if (rule?.accountEmail && validateEmail(rule.accountEmail).isValid) {
+          targetAccountEmail = rule.accountEmail;
+        }
+      }
+    } else {
+      const format = result.app_settings?.randomFormat || "private-mail";
+      emailToFill = generateEmailForMenuItem(menuItemId, baseEmail, format);
+    }
+
+    if (!emailToFill) return;
+
+    const normalizedWebsite = tab.url ? normalizeHostname(tab.url) : null;
+
+    await saveAliasesToAccountHistory([emailToFill], {
+      maxRecent: result.app_settings?.maxHistory || 20,
+      accountEmail: targetAccountEmail,
+      website: normalizedWebsite || undefined,
+    });
+
+    if (menuItemId.startsWith("website-suggestion-") && normalizedWebsite) {
+      try {
+        await saveWebsiteAlias(
+          targetAccountEmail,
+          normalizedWebsite,
+          emailToFill,
+        );
+      } catch {
+        // Silently ignore website map persistence failures.
+      }
+    }
+
+    const messageOptions =
+      typeof info.frameId === "number" ? { frameId: info.frameId } : undefined;
+    try {
+      await browser.tabs.sendMessage(
+        tab.id,
+        {
+          action: "fillEmail",
+          email: emailToFill,
+        },
+        messageOptions,
+      );
+    } catch {
+      // Content script may not be loaded on restricted browser pages.
+    }
+  });
+
+  const dynamicContextMenus = browser.contextMenus as DynamicContextMenus;
+  dynamicContextMenus.onShown?.addListener(async (info) => {
+    try {
+      if (!info.pageUrl) return;
+      await syncWebsiteContextMenu(info.pageUrl);
+      await dynamicContextMenus.refresh?.();
+    } catch {
+      // Silently fail when menu is dismissed mid-update.
+    }
+  });
+
+  /** Handles async runtime messages safely for Chrome MV3 and Firefox. */
+  async function handleRuntimeMessage(message: {
+    action?: string;
+    email?: string;
+    normalizedHostname?: string;
+    alias?: string;
+    accountEmail?: string;
+    website?: string;
+    note?: string;
+  }) {
+    if (message.action === "getActiveTabUrl") {
+      const tabs = await browser.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      const tab = tabs[0];
+      return {
+        url: tab?.url,
+        title: tab?.title,
+        tabId: tab?.id,
+      };
+    }
+
+    if (message.action === "saveWebsiteAlias") {
+      await saveWebsiteAlias(
+        message.email || "",
+        message.normalizedHostname || "",
+        message.alias || "",
+      );
+      return { success: true };
+    }
+
+    if (message.action === "saveAliasToHistory") {
+      const settingsResult = (await browser.storage.local.get(
+        "app_settings",
+      )) as { app_settings?: AppSettings };
+      await saveAliasesToAccountHistory([message.alias || ""], {
+        maxRecent: settingsResult.app_settings?.maxHistory || 20,
+        accountEmail: message.accountEmail,
+        website: message.website,
+        note: message.note,
+      });
+      return { success: true };
+    }
+
+    return null;
+  }
+
+  browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    const action = (message as { action?: string } | undefined)?.action;
+    if (
+      action !== "getActiveTabUrl" &&
+      action !== "saveWebsiteAlias" &&
+      action !== "saveAliasToHistory"
+    ) {
+      return false;
+    }
+
+    handleRuntimeMessage(message as Parameters<typeof handleRuntimeMessage>[0])
+      .then((response) => sendResponse(response))
+      .catch((error) => sendResponse({ error: String(error) }));
+
+    return true;
+  });
 });

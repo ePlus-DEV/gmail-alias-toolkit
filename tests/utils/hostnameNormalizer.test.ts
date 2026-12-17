@@ -42,7 +42,11 @@ describe("normalizeHostname", () => {
     expect(normalizeHostname("https://xn--mnchen-3ya.de")).toBe("xnmnchen3ya");
   });
 
-  it("rejects invalid input", () => {
+  it("rejects invalid input and non-HTTP browser URLs", () => {
     expect(normalizeHostname("not a valid.host")).toBeNull();
+    expect(normalizeHostname("chrome://extensions")).toBeNull();
+    expect(normalizeHostname("about:blank")).toBeNull();
+    expect(normalizeHostname("moz-extension://uuid/popup.html")).toBeNull();
+    expect(normalizeHostname("file:///tmp/test.html")).toBeNull();
   });
 });

@@ -773,5 +773,257 @@
   },
   "userGuide": {
     "message": "Guide d’utilisation"
+  },
+  "addSiteRule": {
+    "message": "+ Ajouter une règle"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Ajouter une note (ex. : facture, promo)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Site actif détecté"
+  },
+  "deleteSiteRule": {
+    "message": "Supprimer la règle"
+  },
+  "editNote": {
+    "message": "Modifier la note"
+  },
+  "editSiteRule": {
+    "message": "Modifier la règle"
+  },
+  "fillOnPage": {
+    "message": "Remplir sur la page"
+  },
+  "filled": {
+    "message": "Rempli"
+  },
+  "generateAndFill": {
+    "message": "Générer et remplir"
+  },
+  "importMerge": {
+    "message": "Fusionner"
+  },
+  "importPreviewFullNote": {
+    "message": "Choisissez de fusionner cette sauvegarde ou de remplacer les données existantes."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Ancien fichier détecté. Les paramètres et préréglages seront restaurés."
+  },
+  "importPreviewTitle": {
+    "message": "Aperçu de l'import"
+  },
+  "importReplace": {
+    "message": "Remplacer"
+  },
+  "keyboardShortcuts": {
+    "message": "Raccourcis clavier"
+  },
+  "mainAccountLabel": {
+    "message": "Compte principal :"
+  },
+  "noSiteRules": {
+    "message": "Aucune règle de site"
+  },
+  "noteForAlias": {
+    "message": "Note pour $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Aperçu :"
+  },
+  "previousWebsiteAlias": {
+    "message": "Déjà utilisé sur ce site"
+  },
+  "removePreset": {
+    "message": "Supprimer le préréglage"
+  },
+  "ruleActiveAccount": {
+    "message": "Compte actif"
+  },
+  "ruleModeNew": {
+    "message": "Toujours nouveau"
+  },
+  "ruleModeReuse": {
+    "message": "Réutiliser l'ancien"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Site (ex. : github.com)"
+  },
+  "saveNote": {
+    "message": "Enregistrer"
+  },
+  "saveRule": {
+    "message": "Enregistrer la règle"
+  },
+  "saveSiteRule": {
+    "message": "Enregistrer la règle du site"
+  },
+  "shortcutCloseModal": {
+    "message": "Fermer les paramètres ou la fenêtre"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Partout"
+  },
+  "shortcutContextCustomTag": {
+    "message": "Dans le champ d'étiquette"
+  },
+  "shortcutContextModal": {
+    "message": "Dans les paramètres ou QR"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Générer un alias avec étiquette"
+  },
+  "shortcutOpenSettings": {
+    "message": "Ouvrir les paramètres"
+  },
+  "siteRuleForHost": {
+    "message": "Règle pour $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Mois"
+  },
+  "timelineToday": {
+    "message": "Aujourd'hui"
+  },
+  "timelineWeek": {
+    "message": "Semaine"
+  },
+  "toastCopiedNoField": {
+    "message": "$EMAIL$ copié (aucun champ e-mail trouvé)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "$EMAIL$ rempli",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Note enregistrée"
+  },
+  "toastRuleDeleted": {
+    "message": "Règle supprimée"
+  },
+  "toastRuleSaved": {
+    "message": "Règle enregistrée"
+  },
+  "websiteRules": {
+    "message": "Règles par site web"
+  },
+  "websiteRulesDescription": {
+    "message": "Définissez une étiquette, un compte et une réutilisation par domaine."
+  },
+  "commandGenerateAndFill": {
+    "message": "Générer et remplir un alias pour le site actuel"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Générer et remplir l’alias du site"
+  },
+  "shortcutContextWebpage": {
+    "message": "Sur tout champ e-mail d’une page web"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Suffixe de balise de règle"
+  },
+  "suggestRulePrompt": {
+    "message": "Enregistrer +$TAG$ comme règle pour $HOST$ ?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Actif"
+  },
+  "statusArchived": {
+    "message": "Archivé"
+  },
+  "statusBurned": {
+    "message": "Grillé"
+  },
+  "allStatuses": {
+    "message": "Tous les statuts"
+  },
+  "copyGmailFilter": {
+    "message": "Copier le filtre Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Statut de l’alias mis à jour"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Requête de filtre Gmail copiée"
+  },
+  "websitesTab": {
+    "message": "Sites"
+  },
+  "noSiteStatsYet": {
+    "message": "Aucune utilisation de site enregistrée"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias marqué(s) comme grillé(s)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Exporter chiffré"
+  },
+  "toastEncryptedExported": {
+    "message": "Sauvegarde chiffrée exportée"
+  },
+  "passphraseActionFailed": {
+    "message": "Impossible de chiffrer la sauvegarde"
+  },
+  "incorrectPassphraseError": {
+    "message": "Phrase secrète incorrecte ou fichier corrompu"
+  },
+  "passphraseRequiredError": {
+    "message": "Veuillez saisir une phrase secrète"
+  },
+  "passphraseMismatchError": {
+    "message": "Les phrases secrètes ne correspondent pas"
+  },
+  "encryptBackupTitle": {
+    "message": "Chiffrer la sauvegarde"
+  },
+  "decryptBackupTitle": {
+    "message": "Déverrouiller la sauvegarde chiffrée"
+  },
+  "encryptBackupDescription": {
+    "message": "Protégé localement par AES-256-GCM. Conservez cette phrase pour restaurer."
+  },
+  "decryptBackupDescription": {
+    "message": "Saisissez la phrase secrète utilisée lors de l’exportation."
+  },
+  "passphrasePlaceholder": {
+    "message": "Phrase secrète"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Confirmer la phrase secrète"
+  },
+  "unlockBackup": {
+    "message": "Déverrouiller"
   }
 }
