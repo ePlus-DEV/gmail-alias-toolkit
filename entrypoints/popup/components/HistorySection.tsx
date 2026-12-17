@@ -453,7 +453,13 @@ function HistoryFilterBar({
 }
 
 /** Clock and star icons for the History view-mode tabs. */
-function HistoryTabIcon({ kind, filled }: { kind: "all" | "favorites"; filled?: boolean }) {
+function HistoryTabIcon({
+  kind,
+  filled,
+}: {
+  kind: "all" | "favorites";
+  filled?: boolean;
+}) {
   if (kind === "favorites") {
     return (
       <svg
