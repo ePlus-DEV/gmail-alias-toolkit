@@ -14,7 +14,7 @@ describe("inlineAliasHelpers", () => {
   });
 
   it("clamps quick generator count between 1 and 20", () => {
-    expect(clampQuickCount(undefined)).toBe(5);
+    expect(clampQuickCount()).toBe(5);
     expect(clampQuickCount("-3")).toBe(1);
     expect(clampQuickCount("50")).toBe(20);
     expect(clampQuickCount("8")).toBe(8);
