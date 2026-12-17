@@ -484,7 +484,6 @@ function createPopup(
 
   let outsideListenerAttached = false;
   let closed = false;
-  let outsideClickTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Closes the popup when clicking outside its bounds and outside its anchor icon. */
   function handleOutsideClick(e: MouseEvent) {
@@ -507,6 +506,13 @@ function createPopup(
       input?.focus();
     }
   }
+
+  const outsideClickTimer = setTimeout(() => {
+    if (closed) return;
+    document.addEventListener("click", handleOutsideClick);
+    outsideListenerAttached = true;
+  }, 0);
+  document.addEventListener("keydown", handleEscapeKey);
 
   /** Closes the popup, restores un-committed input previews, and detaches document listeners. */
   function closePopup() {
@@ -535,13 +541,6 @@ function createPopup(
   }
 
   popup.__gmailAliasClose = closePopup;
-
-  outsideClickTimer = setTimeout(() => {
-    if (closed) return;
-    document.addEventListener("click", handleOutsideClick);
-    outsideListenerAttached = true;
-  }, 0);
-  document.addEventListener("keydown", handleEscapeKey);
 
   // Handle close button
   const closeBtn = popup.querySelector(

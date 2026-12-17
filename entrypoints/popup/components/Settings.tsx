@@ -262,6 +262,57 @@ interface WebsiteRuleFormProps {
   onSubmit: () => void;
 }
 
+/** Account selector dropdown for configuring a website rule's target account. */
+function WebsiteRuleAccountSelect({
+  accountEmail,
+  accounts,
+  onAccountChange,
+}: {
+  accountEmail: string;
+  accounts: EmailAccount[];
+  onAccountChange: (value: string) => void;
+}) {
+  return (
+    <Select value={accountEmail} onValueChange={onAccountChange}>
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__active__">{t("ruleActiveAccount")}</SelectItem>
+        {accounts.map((acc) => (
+          <SelectItem key={acc.id} value={acc.email}>
+            {acc.label ? `${acc.label} (${acc.email})` : acc.email}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Reuse mode selector dropdown for a website alias rule. */
+function WebsiteRuleModeSelect({
+  mode,
+  onModeChange,
+}: {
+  mode: WebsiteRuleMode;
+  onModeChange: (value: WebsiteRuleMode) => void;
+}) {
+  return (
+    <Select
+      value={mode}
+      onValueChange={(value) => onModeChange(value as WebsiteRuleMode)}
+    >
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="reuse">{t("ruleModeReuse")}</SelectItem>
+        <SelectItem value="new">{t("ruleModeNew")}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** Form controls for adding or updating a website alias rule. */
 function WebsiteRuleForm({
   siteInput,
@@ -278,7 +329,7 @@ function WebsiteRuleForm({
   onSubmit,
 }: WebsiteRuleFormProps) {
   return (
-    <>
+    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <Input
           type="text"
@@ -302,32 +353,12 @@ function WebsiteRuleForm({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Select value={accountEmail} onValueChange={onAccountChange}>
-          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__active__">{t("ruleActiveAccount")}</SelectItem>
-            {accounts.map((acc) => (
-              <SelectItem key={acc.id} value={acc.email}>
-                {acc.label ? `${acc.label} (${acc.email})` : acc.email}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={mode}
-          onValueChange={(value) => onModeChange(value as WebsiteRuleMode)}
-        >
-          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="reuse">{t("ruleModeReuse")}</SelectItem>
-            <SelectItem value="new">{t("ruleModeNew")}</SelectItem>
-          </SelectContent>
-        </Select>
+        <WebsiteRuleAccountSelect
+          accountEmail={accountEmail}
+          accounts={accounts}
+          onAccountChange={onAccountChange}
+        />
+        <WebsiteRuleModeSelect mode={mode} onModeChange={onModeChange} />
       </div>
 
       <Button
@@ -340,7 +371,7 @@ function WebsiteRuleForm({
       >
         {t("addSiteRule")}
       </Button>
-    </>
+    </div>
   );
 }
 
