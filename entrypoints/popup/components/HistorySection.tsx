@@ -160,6 +160,247 @@ function AliasManageDrawer({
   );
 }
 
+/** Header row displaying recent/favorites title badge and export/selection toolbar buttons. */
+function HistoryHeaderBar({
+  viewMode,
+  recentCount,
+  favoritesCount,
+  isSelectMode,
+  onExport,
+  onToggleSelectMode,
+}: {
+  viewMode: "all" | "favorites";
+  recentCount: number;
+  favoritesCount: number;
+  isSelectMode: boolean;
+  onExport: (format: "csv" | "json") => void;
+  onToggleSelectMode: () => void;
+}) {
+  const isAllView = viewMode === "all";
+  const badgeCount = isAllView ? recentCount : favoritesCount;
+
+  return (
+    <div className="mb-2.5 flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <h2 className="truncate text-sm font-semibold text-foreground">
+          {isAllView ? t("recentAliases") : t("favorites")}
+        </h2>
+        <div className="mt-1">
+          <AnimatedBadge
+            status={isAllView ? "neutral" : "warning"}
+            size="sm"
+            showIcon={false}
+            contentKey={`${viewMode}-${badgeCount}`}
+            className="h-5 px-1.5 text-[10px]"
+          >
+            {isAllView
+              ? t("totalCount", String(recentCount))
+              : t("starredCount", String(favoritesCount))}
+          </AnimatedBadge>
+        </div>
+      </div>
+      {recentCount > 0 && (
+        <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-sm">
+          <Tooltip content={t("exportAsCsv")}>
+            <Button
+              onClick={() => onExport("csv")}
+              variant="ghost"
+              size="sm"
+              className="h-7 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={t("exportAsCsv")}
+            >
+              CSV
+            </Button>
+          </Tooltip>
+          <Tooltip content={t("exportAsJson")}>
+            <Button
+              onClick={() => onExport("json")}
+              variant="ghost"
+              size="sm"
+              className="h-7 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={t("exportAsJson")}
+            >
+              JSON
+            </Button>
+          </Tooltip>
+          {isAllView && (
+            <Tooltip content={t("selectAliases")}>
+              <Button
+                onClick={onToggleSelectMode}
+                variant={isSelectMode ? "primary" : "ghost"}
+                size="sm"
+                className={`h-7 rounded-lg px-2 text-[11px] transition-colors ${
+                  isSelectMode
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+                aria-label={t("selectAliases")}
+              >
+                {t("select")}
+              </Button>
+            </Tooltip>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Bulk selection action bar allowing Select All and batch deletion. */
+function HistoryBulkActionBar({
+  allSelectedInView,
+  filteredCount,
+  selectedCount,
+  onToggleSelectAll,
+  onDeleteSelected,
+}: {
+  allSelectedInView: boolean;
+  filteredCount: number;
+  selectedCount: number;
+  onToggleSelectAll: () => void;
+  onDeleteSelected: () => void;
+}) {
+  return (
+    <div className="mb-3 flex items-center gap-2 rounded-lg bg-primary/10 p-2">
+      <Button
+        onClick={onToggleSelectAll}
+        disabled={filteredCount === 0}
+        variant="ghost"
+        size="sm"
+        className="text-xs font-medium text-primary hover:text-foreground"
+      >
+        {allSelectedInView ? t("deselectAll") : t("selectAll")}
+      </Button>
+      <span className="flex-1 text-xs text-muted-foreground">
+        {t("selectedCount", String(selectedCount))}
+      </span>
+      <Button
+        onClick={onDeleteSelected}
+        disabled={selectedCount === 0}
+        variant="danger"
+        size="sm"
+        className="rounded bg-destructive px-2 py-1 text-xs text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {t("deleteCount", selectedCount > 0 ? String(selectedCount) : "")}
+      </Button>
+    </div>
+  );
+}
+
+/** Search bar and dropdown filters (tag, lifecycle status, sort order) for history. */
+function HistoryFilterBar({
+  searchQuery,
+  setSearchQuery,
+  filterTag,
+  setFilterTag,
+  filterStatus,
+  setFilterStatus,
+  sortBy,
+  setSortBy,
+  tagsList,
+}: {
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  filterTag: string;
+  setFilterTag: (tag: string) => void;
+  filterStatus: "all" | AliasStatus;
+  setFilterStatus?: (status: "all" | AliasStatus) => void;
+  sortBy: "recent" | "alphabetical";
+  setSortBy: (sort: "recent" | "alphabetical") => void;
+  tagsList: string[];
+}) {
+  return (
+    <div className="mb-3 space-y-2">
+      <div className="relative">
+        <Input
+          type="text"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder={t("searchAliases")}
+          className="w-full"
+        />
+        {searchQuery && (
+          <Button
+            onClick={() => setSearchQuery("")}
+            variant="ghost"
+            size="icon"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground dark:hover:text-muted-foreground"
+            aria-label={t("close")}
+          >
+            <svg
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </Button>
+        )}
+      </div>
+
+      <div
+        className={`grid gap-2 ${setFilterStatus ? "grid-cols-3" : "grid-cols-2"}`}
+      >
+        <Select value={filterTag} onValueChange={setFilterTag} className="flex-1">
+          <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("allTags")}</SelectItem>
+            {tagsList.map((tag) => (
+              <SelectItem key={tag} value={tag}>
+                {tag}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {setFilterStatus && (
+          <Select
+            value={filterStatus}
+            onValueChange={(value) =>
+              setFilterStatus(value as "all" | AliasStatus)
+            }
+            className="flex-1"
+          >
+            <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("allStatuses")}</SelectItem>
+              <SelectItem value="active">{t("statusActive")}</SelectItem>
+              <SelectItem value="archived">{t("statusArchived")}</SelectItem>
+              <SelectItem value="burned">{t("statusBurned")}</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+
+        <Select
+          value={sortBy}
+          onValueChange={(value) =>
+            setSortBy(value as "recent" | "alphabetical")
+          }
+          className="flex-1"
+        >
+          <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="recent">{t("mostRecent")}</SelectItem>
+            <SelectItem value="alphabetical">{t("az")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
+}
+
 /** Recent aliases list with search, filter, lifecycle status, pagination, notes, and bulk selection. */
 export default function HistorySection({
   recentAliases,
@@ -205,6 +446,8 @@ export default function HistorySection({
   const allSelectedInView =
     filteredAliases.length > 0 &&
     selectedAliases.size === filteredAliases.length;
+  const tagsList = availableTags ?? getAliasTags(recentAliases);
+  const canEditEntry = Boolean(onUpdateNote || onUpdateStatus);
 
   /** Opens the inline note and status drawer prefilled for the selected alias. */
   const handleStartEditNote = (alias: Alias) => {
@@ -227,114 +470,34 @@ export default function HistorySection({
     setStatusDraft("active");
   };
 
-  // skipcq: JS-0415
   return (
-    // skipcq: JS-0415
     <div className="p-3">
-      {/* Header with title and action buttons */}
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-foreground">
-            {viewMode === "all" ? t("recentAliases") : t("favorites")}
-          </h2>
-          <div className="mt-1">
-            <AnimatedBadge
-              status={viewMode === "all" ? "neutral" : "warning"}
-              size="sm"
-              showIcon={false}
-              contentKey={`${viewMode}-${viewMode === "all" ? recentAliases.length : favorites.length}`}
-              className="h-5 px-1.5 text-[10px]"
-            >
-              {viewMode === "all"
-                ? t("totalCount", String(recentAliases.length))
-                : t("starredCount", String(favorites.length))}
-            </AnimatedBadge>
-          </div>
-        </div>
-        {recentAliases.length > 0 && (
-          <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-sm">
-            <Tooltip content={t("exportAsCsv")}>
-              <Button
-                onClick={() => exportAliases("csv")}
-                variant="ghost"
-                size="sm"
-                className="h-7 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label={t("exportAsCsv")}
-              >
-                CSV
-              </Button>
-            </Tooltip>
-            <Tooltip content={t("exportAsJson")}>
-              <Button
-                onClick={() => exportAliases("json")}
-                variant="ghost"
-                size="sm"
-                className="h-7 rounded-lg px-2 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label={t("exportAsJson")}
-              >
-                JSON
-              </Button>
-            </Tooltip>
-            {viewMode === "all" && (
-              <Tooltip content={t("selectAliases")}>
-                <Button
-                  onClick={() => {
-                    setIsSelectMode(!isSelectMode);
-                    setSelectedAliases(new Set());
-                  }}
-                  variant={isSelectMode ? "primary" : "ghost"}
-                  size="sm"
-                  className={`h-7 rounded-lg px-2 text-[11px] transition-colors ${
-                    isSelectMode
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                  aria-label={t("selectAliases")}
-                >
-                  {t("select")}
-                </Button>
-              </Tooltip>
-            )}
-          </div>
-        )}
-      </div>
+      <HistoryHeaderBar
+        viewMode={viewMode}
+        recentCount={recentAliases.length}
+        favoritesCount={favorites.length}
+        isSelectMode={isSelectMode}
+        onExport={exportAliases}
+        onToggleSelectMode={() => {
+          setIsSelectMode(!isSelectMode);
+          setSelectedAliases(new Set());
+        }}
+      />
 
-      {/* Bulk delete bar */}
       {isSelectMode && (
-        <div className="mb-3 flex items-center gap-2 p-2 bg-primary/10 rounded-lg">
-          <Button
-            onClick={() => {
-              if (allSelectedInView) {
-                setSelectedAliases(new Set());
-              } else {
-                setSelectedAliases(
-                  new Set(filteredAliases.map((a) => a.email)),
-                );
-              }
-            }}
-            disabled={filteredAliases.length === 0}
-            variant="ghost"
-            size="sm"
-            className="text-xs font-medium text-primary hover:text-foreground"
-          >
-            {allSelectedInView ? t("deselectAll") : t("selectAll")}
-          </Button>
-          <span className="text-xs text-muted-foreground flex-1">
-            {t("selectedCount", String(selectedAliases.size))}
-          </span>
-          <Button
-            onClick={deleteSelected}
-            disabled={selectedAliases.size === 0}
-            variant="danger"
-            size="sm"
-            className="rounded bg-destructive px-2 py-1 text-xs text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {t(
-              "deleteCount",
-              selectedAliases.size > 0 ? String(selectedAliases.size) : "",
-            )}
-          </Button>
-        </div>
+        <HistoryBulkActionBar
+          allSelectedInView={allSelectedInView}
+          filteredCount={filteredAliases.length}
+          selectedCount={selectedAliases.size}
+          onToggleSelectAll={() =>
+            setSelectedAliases(
+              allSelectedInView
+                ? new Set()
+                : new Set(filteredAliases.map((a) => a.email)),
+            )
+          }
+          onDeleteSelected={deleteSelected}
+        />
       )}
 
       {/* View mode tabs */}
@@ -350,7 +513,7 @@ export default function HistorySection({
         >
           <div className="flex items-center justify-center gap-1.5">
             <svg
-              className="w-3.5 h-3.5"
+              className="h-3.5 w-3.5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -380,7 +543,7 @@ export default function HistorySection({
         >
           <div className="flex items-center justify-center gap-1.5">
             <svg
-              className="w-3.5 h-3.5"
+              className="h-3.5 w-3.5"
               fill={viewMode === "favorites" ? "currentColor" : "none"}
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -397,8 +560,7 @@ export default function HistorySection({
         </Button>
       </div>
 
-      {/* Inline note & lifecycle status editor */}
-      {editingNoteAlias && (onUpdateNote || onUpdateStatus) && (
+      {editingNoteAlias && canEditEntry && (
         <AliasManageDrawer
           editingAlias={editingNoteAlias}
           noteDraft={noteDraft}
@@ -410,99 +572,17 @@ export default function HistorySection({
         />
       )}
 
-      {/* Search and filters */}
-      <div className="mb-3 space-y-2">
-        <div className="relative">
-          <Input
-            type="text"
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder={t("searchAliases")}
-            className="w-full"
-          />
-          {searchQuery && (
-            <Button
-              onClick={() => setSearchQuery("")}
-              variant="ghost"
-              size="icon"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground dark:hover:text-muted-foreground"
-              aria-label={t("close")}
-            >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </Button>
-          )}
-        </div>
-
-        <div
-          className={`grid gap-2 ${setFilterStatus ? "grid-cols-3" : "grid-cols-2"}`}
-        >
-          <Select
-            value={filterTag}
-            onValueChange={setFilterTag}
-            className="flex-1"
-          >
-            <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("allTags")}</SelectItem>
-              {(availableTags ?? getAliasTags(recentAliases)).map((tag) => (
-                <SelectItem key={tag} value={tag}>
-                  {tag}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {setFilterStatus && (
-            <Select
-              value={filterStatus}
-              onValueChange={(value) =>
-                setFilterStatus(value as "all" | AliasStatus)
-              }
-              className="flex-1"
-            >
-              <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("allStatuses")}</SelectItem>
-                <SelectItem value="active">{t("statusActive")}</SelectItem>
-                <SelectItem value="archived">{t("statusArchived")}</SelectItem>
-                <SelectItem value="burned">{t("statusBurned")}</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-
-          <Select
-            value={sortBy}
-            onValueChange={(value) =>
-              setSortBy(value as "recent" | "alphabetical")
-            }
-            className="flex-1"
-          >
-            <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">{t("mostRecent")}</SelectItem>
-              <SelectItem value="alphabetical">{t("az")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <HistoryFilterBar
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        filterTag={filterTag}
+        setFilterTag={setFilterTag}
+        filterStatus={filterStatus}
+        setFilterStatus={setFilterStatus}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        tagsList={tagsList}
+      />
 
       {/* Aliases list with pagination */}
       <HistoryList
@@ -519,9 +599,7 @@ export default function HistorySection({
         copyToClipboard={copyToClipboard}
         canFillActiveTab={canFillActiveTab}
         onFillAlias={onFillAlias}
-        onStartEditNote={
-          onUpdateNote || onUpdateStatus ? handleStartEditNote : undefined
-        }
+        onStartEditNote={canEditEntry ? handleStartEditNote : undefined}
         onCopyGmailFilter={onCopyGmailFilter}
         setQrAlias={setQrAlias}
         viewMode={viewMode}

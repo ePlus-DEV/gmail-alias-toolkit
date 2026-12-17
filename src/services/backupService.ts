@@ -596,136 +596,171 @@ function mergeHistoryLists(
     .slice(0, limit);
 }
 
-/** Applies a parsed backup file to local storage using merge or replace mode. */
-export async function applyBackupImport(
-  parsed: ParsedBackup,
+/** Computes next settings using either full replace or custom-preset merge mode. */
+function resolveNextImportSettings(
+  currentSettings: AppSettings,
+  incomingSettings: AppSettings,
   mode: "merge" | "replace",
+): AppSettings {
+  if (mode === "replace") return incomingSettings;
+  return sanitizeAppSettings({
+    ...incomingSettings,
+    customPresets: [
+      ...currentSettings.customPresets,
+      ...incomingSettings.customPresets,
+    ],
+  });
+}
+
+/** Replaces existing storage account data, rules, and settings with the incoming backup. */
+async function applyReplaceBackup(
+  payload: FullBackupPayload,
+  existingAccounts: EmailAccount[],
+  nextSettings: AppSettings,
 ): Promise<AppSettings> {
-  const { payload, summary } = parsed;
-  const currentStorage = (await browser.storage.local.get([
-    "app_settings",
-    "email_accounts",
-    "base_email",
-    INLINE_DISABLED_SITES_KEY,
-    WEBSITE_RULES_KEY,
-  ])) as Record<string, unknown>;
-
-  const currentSettings = sanitizeAppSettings(currentStorage.app_settings);
-
-  if (summary.isLegacySettingsOnly) {
-    const nextSettings =
-      mode === "replace"
-        ? payload.settings
-        : sanitizeAppSettings({
-            ...payload.settings,
-            customPresets: [
-              ...currentSettings.customPresets,
-              ...payload.settings.customPresets,
-            ],
-          });
-    await browser.storage.local.set({ app_settings: nextSettings });
-    return nextSettings;
-  }
-
-  const nextSettings =
-    mode === "replace"
-      ? payload.settings
-      : sanitizeAppSettings({
-          ...payload.settings,
-          customPresets: [
-            ...currentSettings.customPresets,
-            ...payload.settings.customPresets,
-          ],
-        });
-
-  const existingAccounts = parseEmailAccounts(currentStorage.email_accounts);
-
-  if (mode === "replace") {
-    const keysToRemove: string[] = [];
-    for (const acc of existingAccounts) {
-      keysToRemove.push(
-        getAccountStorageKey(acc.email, "gmail_alias_recent"),
-        getAccountStorageKey(acc.email, "favorites"),
-        getAccountStorageKey(acc.email, "alias_stats"),
-        getAccountStorageKey(acc.email, "website_alias_map"),
-      );
-    }
-    if (keysToRemove.length > 0) {
-      await browser.storage.local.remove(keysToRemove);
-    }
-
-    const activeAccount = payload.emailAccounts.find((acc) => acc.isActive);
-    const toSet: Record<string, unknown> = {
-      app_settings: nextSettings,
-      [INLINE_DISABLED_SITES_KEY]: payload.disabledInlineSites,
-      [WEBSITE_RULES_KEY]: payload.siteRules,
-      email_accounts: payload.emailAccounts,
-    };
-    if (activeAccount) {
-      toSet.base_email = activeAccount.email;
-    } else {
-      await browser.storage.local.remove(["base_email"]);
-    }
-
-    for (const acc of payload.emailAccounts) {
-      const data = payload.accountsData[acc.email];
-      if (!data) continue;
-      toSet[getAccountStorageKey(acc.email, "gmail_alias_recent")] =
-        data.history;
-      toSet[getAccountStorageKey(acc.email, "favorites")] = data.favorites;
-      toSet[getAccountStorageKey(acc.email, "alias_stats")] = data.stats;
-      toSet[getAccountStorageKey(acc.email, "website_alias_map")] =
-        data.websiteAliases;
-    }
-
-    await browser.storage.local.set(toSet);
-    return nextSettings;
-  }
-
-  // Merge mode
-  const existingDisabled = parseDisabledInlineSites(
-    currentStorage[INLINE_DISABLED_SITES_KEY],
-  );
-  const mergedDisabled = parseDisabledInlineSites([
-    ...existingDisabled,
-    ...payload.disabledInlineSites,
-  ]);
-
-  const existingRules = parseWebsiteRules(currentStorage[WEBSITE_RULES_KEY]);
-  const mergedRules = parseWebsiteRules([
-    ...existingRules,
-    ...payload.siteRules,
-  ]);
-
-  const mergedAccounts = [...existingAccounts];
-  const existingEmailSet = new Set(
-    existingAccounts.map((acc) => acc.email.toLowerCase()),
-  );
-  for (const incomingAcc of payload.emailAccounts) {
-    if (!existingEmailSet.has(incomingAcc.email.toLowerCase())) {
-      mergedAccounts.push({
-        ...incomingAcc,
-        isActive: existingAccounts.length === 0 && incomingAcc.isActive,
-      });
-      existingEmailSet.add(incomingAcc.email.toLowerCase());
-    }
-  }
-  if (
-    mergedAccounts.length > 0 &&
-    !mergedAccounts.some((acc) => acc.isActive)
-  ) {
-    mergedAccounts[0].isActive = true;
-  }
-
-  const keysToFetch: string[] = [];
-  for (const acc of payload.emailAccounts) {
-    keysToFetch.push(
+  const keysToRemove: string[] = [];
+  for (const acc of existingAccounts) {
+    keysToRemove.push(
       getAccountStorageKey(acc.email, "gmail_alias_recent"),
       getAccountStorageKey(acc.email, "favorites"),
       getAccountStorageKey(acc.email, "alias_stats"),
       getAccountStorageKey(acc.email, "website_alias_map"),
     );
   }
+  if (keysToRemove.length > 0) {
+    await browser.storage.local.remove(keysToRemove);
+  }
+
+  const activeAccount = payload.emailAccounts.find((acc) => acc.isActive);
+  const toSet: Record<string, unknown> = {
+    app_settings: nextSettings,
+    [INLINE_DISABLED_SITES_KEY]: payload.disabledInlineSites,
+    [WEBSITE_RULES_KEY]: payload.siteRules,
+    email_accounts: payload.emailAccounts,
+  };
+  if (activeAccount) {
+    toSet.base_email = activeAccount.email;
+  } else {
+    await browser.storage.local.remove(["base_email"]);
+  }
+
+  for (const acc of payload.emailAccounts) {
+    const data = payload.accountsData[acc.email];
+    if (!data) continue;
+    toSet[getAccountStorageKey(acc.email, "gmail_alias_recent")] = data.history;
+    toSet[getAccountStorageKey(acc.email, "favorites")] = data.favorites;
+    toSet[getAccountStorageKey(acc.email, "alias_stats")] = data.stats;
+    toSet[getAccountStorageKey(acc.email, "website_alias_map")] =
+      data.websiteAliases;
+  }
+
+  await browser.storage.local.set(toSet);
+  return nextSettings;
+}
+
+/** Merges incoming account lists while preserving an active account selection. */
+function mergeBackupAccountList(
+  existingAccounts: EmailAccount[],
+  incomingAccounts: EmailAccount[],
+): EmailAccount[] {
+  const merged = [...existingAccounts];
+  const seen = new Set(existingAccounts.map((acc) => acc.email.toLowerCase()));
+  for (const incomingAcc of incomingAccounts) {
+    const lower = incomingAcc.email.toLowerCase();
+    if (seen.has(lower)) continue;
+    merged.push({
+      ...incomingAcc,
+      isActive: existingAccounts.length === 0 && incomingAcc.isActive,
+    });
+    seen.add(lower);
+  }
+  if (merged.length > 0 && !merged.some((acc) => acc.isActive)) {
+    merged[0].isActive = true;
+  }
+  return merged;
+}
+
+/** Merges one account's history, favorites, stats, and site map into pending storage writes. */
+function mergeScopedAccountEntry(
+  accEmail: string,
+  incoming: AccountBackupData,
+  existingScoped: Record<string, unknown>,
+  maxHistory: number,
+  toSet: Record<string, unknown>,
+): void {
+  const historyKey = getAccountStorageKey(accEmail, "gmail_alias_recent");
+  const favoritesKey = getAccountStorageKey(accEmail, "favorites");
+  const statsKey = getAccountStorageKey(accEmail, "alias_stats");
+  const websiteKey = getAccountStorageKey(accEmail, "website_alias_map");
+
+  const curHistory = filterAliasesForAccount(
+    parseStoredAliases(existingScoped[historyKey]),
+    accEmail,
+  );
+  const curFavorites = parseFavoriteEntries(
+    existingScoped[favoritesKey],
+    accEmail,
+  );
+  const curStats = parseAliasStats(existingScoped[statsKey]);
+  const curWebsite = parseWebsiteAliasMap(existingScoped[websiteKey], accEmail);
+
+  const favByEmail = new Map<string, FavoriteEntry>();
+  for (const fav of [...curFavorites, ...incoming.favorites]) {
+    if (!favByEmail.has(fav.email)) favByEmail.set(fav.email, fav);
+  }
+
+  const mergedTags: Record<string, number> = { ...curStats.tags };
+  for (const [tag, count] of Object.entries(incoming.stats.tags)) {
+    mergedTags[tag] = Math.max(mergedTags[tag] || 0, count);
+  }
+
+  const mergedWebsite = { ...curWebsite };
+  for (const [site, entry] of Object.entries(incoming.websiteAliases)) {
+    const prev = mergedWebsite[site];
+    if (!prev || entry.timestamp > prev.timestamp) {
+      mergedWebsite[site] = entry;
+    }
+  }
+
+  toSet[historyKey] = mergeHistoryLists(
+    curHistory,
+    incoming.history,
+    maxHistory,
+  );
+  toSet[favoritesKey] = Array.from(favByEmail.values());
+  toSet[statsKey] = {
+    total: Math.max(curStats.total, incoming.stats.total),
+    tags: mergedTags,
+  };
+  toSet[websiteKey] = mergedWebsite;
+}
+
+/** Merges backup payload into existing local storage without discarding current records. */
+async function applyMergeBackup(
+  payload: FullBackupPayload,
+  currentStorage: Record<string, unknown>,
+  existingAccounts: EmailAccount[],
+  nextSettings: AppSettings,
+): Promise<AppSettings> {
+  const mergedDisabled = parseDisabledInlineSites([
+    ...parseDisabledInlineSites(currentStorage[INLINE_DISABLED_SITES_KEY]),
+    ...payload.disabledInlineSites,
+  ]);
+  const mergedRules = parseWebsiteRules([
+    ...parseWebsiteRules(currentStorage[WEBSITE_RULES_KEY]),
+    ...payload.siteRules,
+  ]);
+  const mergedAccounts = mergeBackupAccountList(
+    existingAccounts,
+    payload.emailAccounts,
+  );
+
+  const keysToFetch = payload.emailAccounts.flatMap((acc) => [
+    getAccountStorageKey(acc.email, "gmail_alias_recent"),
+    getAccountStorageKey(acc.email, "favorites"),
+    getAccountStorageKey(acc.email, "alias_stats"),
+    getAccountStorageKey(acc.email, "website_alias_map"),
+  ]);
   const existingScoped =
     keysToFetch.length > 0
       ? ((await browser.storage.local.get(keysToFetch)) as Record<
@@ -747,58 +782,55 @@ export async function applyBackupImport(
 
   for (const acc of payload.emailAccounts) {
     const incoming = payload.accountsData[acc.email];
-    if (!incoming) continue;
-
-    const historyKey = getAccountStorageKey(acc.email, "gmail_alias_recent");
-    const favoritesKey = getAccountStorageKey(acc.email, "favorites");
-    const statsKey = getAccountStorageKey(acc.email, "alias_stats");
-    const websiteKey = getAccountStorageKey(acc.email, "website_alias_map");
-
-    const curHistory = filterAliasesForAccount(
-      parseStoredAliases(existingScoped[historyKey]),
-      acc.email,
-    );
-    const curFavorites = parseFavoriteEntries(
-      existingScoped[favoritesKey],
-      acc.email,
-    );
-    const curStats = parseAliasStats(existingScoped[statsKey]);
-    const curWebsite = parseWebsiteAliasMap(
-      existingScoped[websiteKey],
-      acc.email,
-    );
-
-    const favByEmail = new Map<string, FavoriteEntry>();
-    for (const fav of [...curFavorites, ...incoming.favorites]) {
-      if (!favByEmail.has(fav.email)) favByEmail.set(fav.email, fav);
+    if (incoming) {
+      mergeScopedAccountEntry(
+        acc.email,
+        incoming,
+        existingScoped,
+        nextSettings.maxHistory,
+        toSet,
+      );
     }
-
-    const mergedTags: Record<string, number> = { ...curStats.tags };
-    for (const [tag, count] of Object.entries(incoming.stats.tags)) {
-      mergedTags[tag] = Math.max(mergedTags[tag] || 0, count);
-    }
-
-    const mergedWebsite = { ...curWebsite };
-    for (const [site, entry] of Object.entries(incoming.websiteAliases)) {
-      const prev = mergedWebsite[site];
-      if (!prev || entry.timestamp > prev.timestamp) {
-        mergedWebsite[site] = entry;
-      }
-    }
-
-    toSet[historyKey] = mergeHistoryLists(
-      curHistory,
-      incoming.history,
-      nextSettings.maxHistory,
-    );
-    toSet[favoritesKey] = Array.from(favByEmail.values());
-    toSet[statsKey] = {
-      total: Math.max(curStats.total, incoming.stats.total),
-      tags: mergedTags,
-    };
-    toSet[websiteKey] = mergedWebsite;
   }
 
   await browser.storage.local.set(toSet);
   return nextSettings;
+}
+
+/** Applies a parsed backup file to local storage using merge or replace mode. */
+export async function applyBackupImport(
+  parsed: ParsedBackup,
+  mode: "merge" | "replace",
+): Promise<AppSettings> {
+  const { payload, summary } = parsed;
+  const currentStorage = (await browser.storage.local.get([
+    "app_settings",
+    "email_accounts",
+    "base_email",
+    INLINE_DISABLED_SITES_KEY,
+    WEBSITE_RULES_KEY,
+  ])) as Record<string, unknown>;
+
+  const currentSettings = sanitizeAppSettings(currentStorage.app_settings);
+  const nextSettings = resolveNextImportSettings(
+    currentSettings,
+    payload.settings,
+    mode,
+  );
+
+  if (summary.isLegacySettingsOnly) {
+    await browser.storage.local.set({ app_settings: nextSettings });
+    return nextSettings;
+  }
+
+  const existingAccounts = parseEmailAccounts(currentStorage.email_accounts);
+  if (mode === "replace") {
+    return applyReplaceBackup(payload, existingAccounts, nextSettings);
+  }
+  return applyMergeBackup(
+    payload,
+    currentStorage,
+    existingAccounts,
+    nextSettings,
+  );
 }

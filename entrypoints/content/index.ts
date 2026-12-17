@@ -1707,26 +1707,31 @@ function observeDOM(): MutationObserver | null {
     ],
   };
 
-  /** Schedules helper detection and attaches observers to any newly mounted open ShadowRoots. */
-  function scheduleDetection() {
+  /** Attaches observers to any newly mounted open ShadowRoots and triggers input detection. */
+  function attachNewShadowObservers(targetObserver: MutationObserver): void {
+    for (const shadowRoot of findOpenShadowRoots(document)) {
+      if (!observedShadowRoots.has(shadowRoot)) {
+        observedShadowRoots.add(shadowRoot);
+        targetObserver.observe(shadowRoot, observerConfig);
+      }
+    }
+    detectEmailInputs();
+  }
+
+  /** Schedules debounced helper detection across light DOM and open ShadowRoots. */
+  function scheduleDetection(
+    _mutations: MutationRecord[],
+    activeObserver: MutationObserver,
+  ): void {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
-      for (const shadowRoot of findOpenShadowRoots(document)) {
-        if (!observedShadowRoots.has(shadowRoot)) {
-          observedShadowRoots.add(shadowRoot);
-          observer.observe(shadowRoot, observerConfig);
-        }
-      }
-      detectEmailInputs();
+      attachNewShadowObservers(activeObserver);
     }, 100);
   }
 
   const observer = new MutationObserver(scheduleDetection);
   observer.observe(document.body, observerConfig);
-  for (const shadowRoot of findOpenShadowRoots(document)) {
-    observedShadowRoots.add(shadowRoot);
-    observer.observe(shadowRoot, observerConfig);
-  }
+  attachNewShadowObservers(observer);
 
   return observer;
 }
