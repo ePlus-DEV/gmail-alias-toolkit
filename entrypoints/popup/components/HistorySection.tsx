@@ -497,6 +497,7 @@ function HistoryList({
               header: "",
               width: "32px",
               align: "center" as const,
+              /** Renders the row selection checkbox. */
               cell: (alias: Alias) => (
                 <Checkbox
                   checked={selectedAliases.has(alias.email)}
@@ -511,6 +512,7 @@ function HistoryList({
         key: "email",
         header: t("aliasColumn"),
         width: emailWidth,
+        /** Renders the copyable alias cell with optional website and note metadata. */
         cell: (alias) => (
           <Tooltip content={t("copyEmailTooltip", alias.email)} side="top">
             <button
@@ -530,6 +532,7 @@ function HistoryList({
             </button>
           </Tooltip>
         ),
+        /** Provides the sortable email value for table sorting. */
         sortValue: (alias) => alias.email,
       },
       {
@@ -537,6 +540,7 @@ function HistoryList({
         header: "",
         width: actionsWidth,
         align: "left",
+        /** Renders row autofill, favorite, note, and QR actions. */
         cell: (alias) => {
           const isFavorited = favorites.includes(alias.email);
 

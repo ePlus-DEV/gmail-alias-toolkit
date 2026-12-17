@@ -247,6 +247,141 @@ interface WebsiteRulesPanelProps {
   onDeleteRule: (site: string) => Promise<void>;
 }
 
+interface WebsiteRuleFormProps {
+  siteInput: string;
+  tagInput: string;
+  accountEmail: string;
+  mode: WebsiteRuleMode;
+  validSite: string | null;
+  validTag: string;
+  accounts: EmailAccount[];
+  onSiteChange: (value: string) => void;
+  onTagChange: (value: string) => void;
+  onAccountChange: (value: string) => void;
+  onModeChange: (value: WebsiteRuleMode) => void;
+  onSubmit: () => void;
+}
+
+/** Form controls for adding or updating a website alias rule. */
+function WebsiteRuleForm({
+  siteInput,
+  tagInput,
+  accountEmail,
+  mode,
+  validSite,
+  validTag,
+  accounts,
+  onSiteChange,
+  onTagChange,
+  onAccountChange,
+  onModeChange,
+  onSubmit,
+}: WebsiteRuleFormProps) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <Input
+          type="text"
+          value={siteInput}
+          onChange={onSiteChange}
+          placeholder={t("ruleSitePlaceholder")}
+          className="min-w-0"
+        />
+        <Input
+          type="text"
+          value={tagInput}
+          onChange={onTagChange}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              onSubmit();
+            }
+          }}
+          placeholder={t("tag")}
+          className="min-w-0"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <Select value={accountEmail} onValueChange={onAccountChange}>
+          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__active__">{t("ruleActiveAccount")}</SelectItem>
+            {accounts.map((acc) => (
+              <SelectItem key={acc.id} value={acc.email}>
+                {acc.label ? `${acc.label} (${acc.email})` : acc.email}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={mode}
+          onValueChange={(value) => onModeChange(value as WebsiteRuleMode)}
+        >
+          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="reuse">{t("ruleModeReuse")}</SelectItem>
+            <SelectItem value="new">{t("ruleModeNew")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Button
+        variant="ghost"
+        onClick={onSubmit}
+        disabled={!validSite || !validTag}
+        size="sm"
+        fullWidth
+        className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground"
+      >
+        {t("addSiteRule")}
+      </Button>
+    </>
+  );
+}
+
+interface WebsiteRuleRowProps {
+  rule: WebsiteRule;
+  onDeleteRule: (site: string) => Promise<void>;
+}
+
+/** Single saved website alias rule row with delete action. */
+function WebsiteRuleRow({ rule, onDeleteRule }: WebsiteRuleRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/45 px-3 py-2">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="truncate font-semibold text-foreground">
+            {rule.site}
+          </span>
+          <span className="shrink-0 font-mono text-primary">+{rule.tag}</span>
+        </div>
+        <div className="truncate text-[10px] text-muted-foreground">
+          {rule.accountEmail || t("ruleActiveAccount")} ·{" "}
+          {rule.mode === "new" ? t("ruleModeNew") : t("ruleModeReuse")}
+        </div>
+      </div>
+      <Tooltip content={t("deleteSiteRule")} side="left">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => {
+            onDeleteRule(rule.site);
+          }}
+          className="h-7 w-7 shrink-0 rounded-full text-destructive hover:bg-destructive/10"
+          aria-label={`${t("deleteSiteRule")}: ${rule.site}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </Tooltip>
+    </div>
+  );
+}
+
 /** Manages per-website tag, account, and reuse rules inside Settings. */
 function WebsiteRulesPanel({
   rules,
@@ -283,67 +418,20 @@ function WebsiteRulesPanel({
         {t("websiteRulesDescription")}
       </p>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          type="text"
-          value={siteInput}
-          onChange={setSiteInput}
-          placeholder={t("ruleSitePlaceholder")}
-          className="min-w-0"
-        />
-        <Input
-          type="text"
-          value={tagInput}
-          onChange={setTagInput}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              handleSubmit();
-            }
-          }}
-          placeholder={t("tag")}
-          className="min-w-0"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Select value={accountEmail} onValueChange={setAccountEmail}>
-          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__active__">{t("ruleActiveAccount")}</SelectItem>
-            {accounts.map((acc) => (
-              <SelectItem key={acc.id} value={acc.email}>
-                {acc.label ? `${acc.label} (${acc.email})` : acc.email}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={mode}
-          onValueChange={(value) => setMode(value as WebsiteRuleMode)}
-        >
-          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="reuse">{t("ruleModeReuse")}</SelectItem>
-            <SelectItem value="new">{t("ruleModeNew")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Button
-        variant="ghost"
-        onClick={handleSubmit}
-        disabled={!validSite || !validTag}
-        size="sm"
-        fullWidth
-        className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground"
-      >
-        {t("addSiteRule")}
-      </Button>
+      <WebsiteRuleForm
+        siteInput={siteInput}
+        tagInput={tagInput}
+        accountEmail={accountEmail}
+        mode={mode}
+        validSite={validSite}
+        validTag={validTag}
+        accounts={accounts}
+        onSiteChange={setSiteInput}
+        onTagChange={setTagInput}
+        onAccountChange={setAccountEmail}
+        onModeChange={setMode}
+        onSubmit={handleSubmit}
+      />
 
       {rules.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
@@ -352,38 +440,11 @@ function WebsiteRulesPanel({
       ) : (
         <div className="max-h-36 space-y-1.5 overflow-y-auto border-t border-border pt-2.5">
           {rules.map((rule) => (
-            <div
+            <WebsiteRuleRow
               key={rule.site}
-              className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/45 px-3 py-2"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs">
-                  <span className="truncate font-semibold text-foreground">
-                    {rule.site}
-                  </span>
-                  <span className="shrink-0 font-mono text-primary">
-                    +{rule.tag}
-                  </span>
-                </div>
-                <div className="truncate text-[10px] text-muted-foreground">
-                  {rule.accountEmail || t("ruleActiveAccount")} ·{" "}
-                  {rule.mode === "new" ? t("ruleModeNew") : t("ruleModeReuse")}
-                </div>
-              </div>
-              <Tooltip content={t("deleteSiteRule")} side="left">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    onDeleteRule(rule.site);
-                  }}
-                  className="h-7 w-7 shrink-0 rounded-full text-destructive hover:bg-destructive/10"
-                  aria-label={`${t("deleteSiteRule")}: ${rule.site}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </Tooltip>
-            </div>
+              rule={rule}
+              onDeleteRule={onDeleteRule}
+            />
           ))}
         </div>
       )}
@@ -743,6 +804,7 @@ export default function Settings({
   );
   const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null);
 
+  /** Displays a temporary notification toast inside the settings modal. */
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -762,6 +824,7 @@ export default function Settings({
     };
   }, []);
 
+  /** Prompts the user for confirmation before executing destructive settings changes. */
   const askForConfirmation = useCallback(
     (request: Omit<ConfirmationRequest, "resolve">) =>
       new Promise<boolean>((resolve) => {
@@ -770,6 +833,7 @@ export default function Settings({
     [],
   );
 
+  /** Resolves the active confirmation dialog and closes it. */
   const closeConfirmation = useCallback((confirmed: boolean) => {
     setConfirmation((current) => {
       current?.resolve(confirmed);
@@ -871,11 +935,13 @@ export default function Settings({
       }
     };
     browser.storage.onChanged.addListener(handleStorageChange);
-    return () => browser.storage.onChanged.removeListener(handleStorageChange);
+    return () => {
+      browser.storage.onChanged.removeListener(handleStorageChange);
+    };
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     /** Closes any active settings sub-dialog on Escape before the modal closes. */
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -888,7 +954,9 @@ export default function Settings({
       }
     };
     globalThis.addEventListener("keydown", handleEsc, true);
-    return () => globalThis.removeEventListener("keydown", handleEsc, true);
+    return () => {
+      globalThis.removeEventListener("keydown", handleEsc, true);
+    };
   }, [closeConfirmation, confirmation, isOpen, pendingBackup]);
 
   /** Persists settings to extension storage and updates local state. */
@@ -1937,6 +2005,80 @@ interface ImportPreviewDialogProps {
   onReplace: () => void;
 }
 
+/** Renders item count summary rows for a parsed backup preview. */
+function ImportSummaryGrid({ summary }: { summary: ParsedBackup["summary"] }) {
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/50 p-2.5 text-xs">
+      <div>
+        {t("accounts")}:{" "}
+        <strong className="text-foreground">{summary.accountsCount}</strong>
+      </div>
+      <div>
+        {t("customPresets")}:{" "}
+        <strong className="text-foreground">{summary.presetsCount}</strong>
+      </div>
+      <div>
+        {t("recentAliases")}:{" "}
+        <strong className="text-foreground">{summary.aliasesCount}</strong>
+      </div>
+      <div>
+        {t("favorites")}:{" "}
+        <strong className="text-foreground">{summary.favoritesCount}</strong>
+      </div>
+      <div>
+        {t("websiteRules")}:{" "}
+        <strong className="text-foreground">{summary.siteRulesCount}</strong>
+      </div>
+      <div>
+        {t("inlineDisabledSites")}:{" "}
+        <strong className="text-foreground">
+          {summary.disabledSitesCount}
+        </strong>
+      </div>
+    </div>
+  );
+}
+
+/** Action buttons for cancelling, replacing, or merging a pending backup import. */
+function ImportPreviewActions({
+  onCancel,
+  onReplace,
+  onMerge,
+}: {
+  onCancel: () => void;
+  onReplace: () => void;
+  onMerge: () => void;
+}) {
+  return (
+    <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <Button
+        variant="ghost"
+        type="button"
+        onClick={onCancel}
+        className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
+      >
+        {t("cancel")}
+      </Button>
+      <Button
+        variant="ghost"
+        type="button"
+        onClick={onReplace}
+        className="rounded-full bg-destructive/15 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/25"
+      >
+        {t("importReplace")}
+      </Button>
+      <Button
+        variant="primary"
+        type="button"
+        onClick={onMerge}
+        className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
+      >
+        {t("importMerge")}
+      </Button>
+    </div>
+  );
+}
+
 /** Shows a summary of parsed backup contents and asks whether to merge or replace existing data. */
 function ImportPreviewDialog({
   backup,
@@ -1958,65 +2100,13 @@ function ImportPreviewDialog({
             : t("importPreviewFullNote")}
         </p>
 
-        <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/50 p-2.5 text-xs">
-          <div>
-            {t("accounts")}:{" "}
-            <strong className="text-foreground">{summary.accountsCount}</strong>
-          </div>
-          <div>
-            {t("customPresets")}:{" "}
-            <strong className="text-foreground">{summary.presetsCount}</strong>
-          </div>
-          <div>
-            {t("recentAliases")}:{" "}
-            <strong className="text-foreground">{summary.aliasesCount}</strong>
-          </div>
-          <div>
-            {t("favorites")}:{" "}
-            <strong className="text-foreground">
-              {summary.favoritesCount}
-            </strong>
-          </div>
-          <div>
-            {t("websiteRules")}:{" "}
-            <strong className="text-foreground">
-              {summary.siteRulesCount}
-            </strong>
-          </div>
-          <div>
-            {t("inlineDisabledSites")}:{" "}
-            <strong className="text-foreground">
-              {summary.disabledSitesCount}
-            </strong>
-          </div>
-        </div>
+        <ImportSummaryGrid summary={summary} />
 
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={onCancel}
-            className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
-          >
-            {t("cancel")}
-          </Button>
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={onReplace}
-            className="rounded-full bg-destructive/15 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/25"
-          >
-            {t("importReplace")}
-          </Button>
-          <Button
-            variant="primary"
-            type="button"
-            onClick={onMerge}
-            className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
-          >
-            {t("importMerge")}
-          </Button>
-        </div>
+        <ImportPreviewActions
+          onCancel={onCancel}
+          onReplace={onReplace}
+          onMerge={onMerge}
+        />
       </div>
     </div>
   );

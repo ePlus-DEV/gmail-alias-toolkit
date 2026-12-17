@@ -484,11 +484,35 @@ function createPopup(
 
   let outsideListenerAttached = false;
   let closed = false;
+  let outsideClickTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Closes the popup when clicking outside its bounds and outside its anchor icon. */
+  function handleOutsideClick(e: MouseEvent) {
+    const target = e.target as Node;
+    if (
+      !popup.contains(target) &&
+      !(
+        target instanceof Element &&
+        target.closest(".gmail-alias-input-icon-container")
+      )
+    ) {
+      closePopup();
+    }
+  }
+
+  /** Closes the popup when Escape is pressed and returns focus to the input. */
+  function handleEscapeKey(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      closePopup();
+      input?.focus();
+    }
+  }
 
   /** Closes the popup, restores un-committed input previews, and detaches document listeners. */
-  const closePopup = () => {
+  function closePopup() {
     if (closed) return;
     closed = true;
+    clearTimeout(outsideClickTimer);
 
     if (input) {
       if (previewState.active && !previewState.committed) {
@@ -508,45 +532,16 @@ function createPopup(
     document.removeEventListener("keydown", handleEscapeKey);
     popup.remove();
     onAfterClose?.();
-  };
-
-  /** Closes the popup when clicking outside its bounds and outside its anchor icon. */
-  const handleOutsideClick = (e: MouseEvent) => {
-    const target = e.target as Node;
-    if (
-      !popup.contains(target) &&
-      !(
-        target instanceof Element &&
-        target.closest(".gmail-alias-input-icon-container")
-      )
-    ) {
-      closePopup();
-    }
-  };
-
-  /** Closes the popup when Escape is pressed and returns focus to the input. */
-  const handleEscapeKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      closePopup();
-      input?.focus();
-    }
-  };
+  }
 
   popup.__gmailAliasClose = closePopup;
 
-  const outsideClickTimer = setTimeout(() => {
+  outsideClickTimer = setTimeout(() => {
     if (closed) return;
     document.addEventListener("click", handleOutsideClick);
     outsideListenerAttached = true;
   }, 0);
   document.addEventListener("keydown", handleEscapeKey);
-
-  // Override closePopup to also cancel pending outside-click attachment
-  const originalClose = closePopup;
-  popup.__gmailAliasClose = () => {
-    clearTimeout(outsideClickTimer);
-    originalClose();
-  };
 
   // Handle close button
   const closeBtn = popup.querySelector(
@@ -1079,6 +1074,7 @@ function injectIcon(input: EmailInputElement) {
       inputResizeObserver: undefined,
       activePopup: null,
       iconPlacementDirection: null,
+      /** Placeholder reposition callback replaced once the icon attaches. */
       positionIconOutsideInput: () => undefined,
       pinnedByClick: false,
       pointerInsideIcon: false,
@@ -1677,6 +1673,7 @@ export default defineContentScript({
   matches: ["<all_urls>"],
   // Keep the helper in the top document so third-party embedded frames
   // cannot receive alias suggestions or extension UI.
+  /** Initializes inline email helper detection and message handlers. */
   async main() {
     const disabledSitesResult = await browser.storage.local.get(
       INLINE_DISABLED_SITES_KEY,

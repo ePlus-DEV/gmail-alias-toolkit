@@ -162,6 +162,7 @@ function App() {
     };
   }, []);
 
+  /** Applies light, dark, or system theme classes to the document root. */
   const applyTheme = useCallback((nextTheme: "light" | "dark" | "auto") => {
     const prefersDark = window.matchMedia(
       "(prefers-color-scheme: dark)",
@@ -251,6 +252,7 @@ function App() {
     setFavorites(accountFavorites.map((favorite) => favorite.email));
   }, []);
 
+  /** Switches and persists the active popup color theme. */
   const handleThemeChange = useCallback(
     async (nextTheme: "light" | "dark") => {
       setTheme(nextTheme);
@@ -350,7 +352,7 @@ function App() {
         }
 
         await loadAccountData(activeEmail);
-        await refreshSiteContext(activeEmail, undefined);
+        await refreshSiteContext(activeEmail);
 
         if (result.app_settings) {
           setMaxRecent(result.app_settings.maxHistory || 20);
