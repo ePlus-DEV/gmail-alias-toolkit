@@ -22,8 +22,8 @@ import {
 import { ActionSwapButton } from "src/components/motion/action-swap";
 import { Tooltip } from "src/components/motion/tooltip";
 import {
-  generateAlias,
-  generateRandomString,
+  generateRandomAliases,
+  MAX_RANDOM_ALIASES,
   type RandomFormat,
 } from "../utils";
 import { t } from "../../../lib/i18n";
@@ -222,8 +222,13 @@ function RandomAliasCountInput({
       <Input
         type="number"
         min="1"
+        max={String(MAX_RANDOM_ALIASES)}
         value={String(randomEmailCount)}
-        onChange={(value) => onCountChange(Math.max(1, parseInt(value) || 10))}
+        onChange={(value) =>
+          onCountChange(
+            Math.min(MAX_RANDOM_ALIASES, Math.max(1, parseInt(value) || 10)),
+          )
+        }
         className="w-full"
       />
     </div>
@@ -433,17 +438,11 @@ export default function GeneratorTabs({
               onClick={() => {
                 setRandomActionState("generating");
                 setGeneratedRandomList([]);
-                const aliases: string[] = [];
-                const timestamp = Date.now();
-
-                for (let i = 0; i < randomEmailCount; i++) {
-                  const randomTag = generateRandomString(
-                    randomFormat,
-                    i + timestamp,
-                  );
-                  const alias = generateAlias(baseEmail, randomTag);
-                  if (alias) aliases.push(alias);
-                }
+                const aliases = generateRandomAliases(
+                  baseEmail,
+                  randomFormat,
+                  randomEmailCount,
+                );
 
                 setTimeout(() => {
                   if (aliases.length > 0) {

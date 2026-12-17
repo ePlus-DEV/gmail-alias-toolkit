@@ -13,8 +13,7 @@ import {
   saveWebsiteAlias,
 } from "src/services/websiteAliasService";
 import {
-  generateAlias,
-  generateRandomString,
+  generateRandomAliases,
   filterAliases,
   getAccountStorageKey,
   getAliasTags,
@@ -560,12 +559,7 @@ function createPopup(
     randomBtn.addEventListener("click", () => {
       const format = (randomFormat?.value || "private-mail") as RandomFormat;
       const count = clampQuickCount(randomCount?.value);
-      const aliases = Array.from({ length: count }, (_, index) =>
-        generateAlias(
-          data.activeEmail,
-          generateRandomString(format, Date.now() + index),
-        ),
-      ).filter((alias): alias is string => Boolean(alias));
+      const aliases = generateRandomAliases(data.activeEmail, format, count);
       if (generatedList) {
         renderQuickAliasList(generatedList, aliases, onSelect, input);
       }

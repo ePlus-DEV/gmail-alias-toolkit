@@ -54,35 +54,40 @@ export function filterAliasesForAccount<T extends { email: string }>(
   );
 }
 
-/** Creates a plus-addressed alias (user+tag@domain), or null if the base email is malformed. */
-export function generateAlias(baseEmail: string, tag: string): string | null {
-  const normalizedEmail = baseEmail.trim();
-  const normalizedTag = tag.trim();
-  const parts = normalizedEmail.split("@");
-  if (parts.length !== 2) return null;
+// Unquoted local parts, including Unicode letters and common plus-tag punctuation.
+const localPartPattern =
+  /^[\p{L}\p{M}\p{N}!#$%&'*+/=?^_`{|}~-]+(?:\.[\p{L}\p{M}\p{N}!#$%&'*+/=?^_`{|}~-]+)*$/u;
+const domainLabelPattern =
+  /^[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}-]{0,61}[\p{L}\p{N}\p{M}])?$/u;
 
-  const [username, domain] = parts;
-  if (!username || !domain || !domain.includes(".")) return null;
-
-  // A plus tag becomes part of the email local-part. Whitespace, an @ sign,
-  // or control characters would create an address that cannot be safely used
-  // in forms and could also introduce a second domain separator.
+/** Keep account validation and alias generation consistent without checking DNS. */
+function parseMailbox(email: string) {
+  const at = email.indexOf("@");
+  if (at <= 0 || at !== email.lastIndexOf("@")) return null;
+  const username = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (domain.length > 253 || !localPartPattern.test(username)) return null;
+  const labels = domain.split(".");
   if (
-    !normalizedTag ||
-    /[\\s@]/.test(normalizedTag) ||
-    /[\\u0000-\\u001f\\u007f]/.test(normalizedTag)
-  ) {
+    labels.length < 2 ||
+    !labels.every((label) => domainLabelPattern.test(label))
+  )
     return null;
-  }
+  return { username, domain };
+}
 
-  return `${username}+${normalizedTag}@${domain}`;
+/** Creates a plus-addressed alias, or null for a malformed account or tag. */
+export function generateAlias(baseEmail: string, tag: string): string | null {
+  const normalizedTag = tag.trim();
+  if (!localPartPattern.test(normalizedTag)) return null;
+  const mailbox = parseMailbox(baseEmail.trim());
+  return mailbox
+    ? `${mailbox.username}+${normalizedTag}@${mailbox.domain}`
+    : null;
 }
 
 export type RandomFormat =
-  | "private-mail"
-  | "alphanumeric"
-  | "words"
-  | "timestamp";
+  "private-mail" | "alphanumeric" | "words" | "timestamp";
 
 /**
  * Returns a cryptographically secure integer in the range [0, maxExclusive).
@@ -181,6 +186,30 @@ export function generateRandomString(format: RandomFormat, index = 0): string {
   return result;
 }
 
+export const MAX_RANDOM_ALIASES = 1000;
+
+/** Validate once per batch. Built-in formats produce safe tags by construction. */
+export function generateRandomAliases(
+  baseEmail: string,
+  format: RandomFormat,
+  count: number,
+): string[] {
+  if (!Number.isSafeInteger(count) || count < 1 || count > MAX_RANDOM_ALIASES)
+    return [];
+  const mailbox = parseMailbox(baseEmail.trim());
+  if (!mailbox) return [];
+  const prefix = mailbox.username + "+";
+  const suffix = "@" + mailbox.domain;
+  const start = format === "timestamp" ? Date.now() : 0;
+  return Array.from({ length: count }, (_, index) => {
+    const tag =
+      format === "timestamp"
+        ? (start + index).toString(36)
+        : generateRandomString(format);
+    return prefix + tag + suffix;
+  });
+}
+
 type ValidationResult = {
   isValid: boolean;
   error?: string;
@@ -194,20 +223,10 @@ export function validateEmail(value: string): ValidationResult {
   if (!email.includes("@"))
     return { isValid: false, error: "Please enter a valid email address" };
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email))
-    return { isValid: false, error: "Invalid email format" };
+  const mailbox = parseMailbox(email);
+  if (!mailbox) return { isValid: false, error: "Invalid email format" };
 
-  const [username, domain] = email.split("@");
-  if (username.length < 1)
-    return { isValid: false, error: "Username cannot be empty" };
-  if (!domain.includes("."))
-    return {
-      isValid: false,
-      error: "Domain must include a dot (e.g., gmail.com)",
-    };
-
-  const normalizedDomain = domain.toLowerCase();
+  const normalizedDomain = mailbox.domain.toLowerCase();
   const isGmail =
     normalizedDomain === "gmail.com" || normalizedDomain === "googlemail.com";
 
