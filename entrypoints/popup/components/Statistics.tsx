@@ -3,7 +3,12 @@ import type { ReactNode } from "react";
 import { BarChart3, Check, Clock, Mail, Tags } from "lucide-react";
 import { AnimatedNumber } from "src/components/motion/animated-number";
 import Button from "./Button";
-import { getAccountStorageKey } from "../utils";
+import {
+  filterAliasesForAccount,
+  getAccountStorageKey,
+  resolveActiveAccountEmail,
+} from "../utils";
+import { parseStoredAliases } from "src/services/aliasHistoryService";
 import { t } from "../../../lib/i18n";
 
 interface Stats {
@@ -20,10 +25,6 @@ interface Stats {
 interface StoredAccount {
   email: string;
   isActive: boolean;
-}
-
-interface RecentAlias {
-  timestamp: number;
 }
 
 type StorageChanges = Record<
@@ -89,14 +90,14 @@ function TimelineChart({
       </defs>
 
       {[
-        { label: "Today", value: today, x: padding },
+        { label: t("timelineToday"), value: today, x: padding },
         {
-          label: "Week",
+          label: t("timelineWeek"),
           value: week,
           x: padding + barWidth + spacing,
         },
         {
-          label: "Month",
+          label: t("timelineMonth"),
           value: month,
           x: padding + (barWidth + spacing) * 2,
         },
@@ -252,32 +253,35 @@ export default function Statistics() {
 
   /** Loads active email account and fetches associated statistics from storage. */
   const loadActiveEmailAndStats = async () => {
-    const accountResult = await browser.storage.local.get([
+    const accountResult = (await browser.storage.local.get([
       "email_accounts",
       "base_email",
-    ]);
-    let email = "your.email@gmail.com";
-
-    if (
-      accountResult.email_accounts &&
-      Array.isArray(accountResult.email_accounts)
-    ) {
-      const activeAccount = (
-        accountResult.email_accounts as StoredAccount[]
-      ).find((acc) => acc.isActive);
-      if (activeAccount) {
-        email = activeAccount.email;
-      }
-    } else if (accountResult.base_email) {
-      email = accountResult.base_email as string;
-    }
+    ])) as {
+      email_accounts?: StoredAccount[];
+      base_email?: string;
+    };
+    const email = resolveActiveAccountEmail(accountResult);
 
     const historyKey = getAccountStorageKey(email, "gmail_alias_recent");
     const statsKey = getAccountStorageKey(email, "alias_stats");
 
-    const result = await browser.storage.local.get([historyKey, statsKey]);
-    const recent = (result[historyKey] || []) as RecentAlias[];
-    const savedStats = (result[statsKey] || { total: 0, tags: {} }) as {
+    const result = (await browser.storage.local.get([
+      historyKey,
+      statsKey,
+      "gmail_alias_recent",
+      "alias_stats",
+    ])) as Record<string, unknown>;
+    const rawRecent =
+      result[historyKey] !== undefined
+        ? result[historyKey]
+        : result.gmail_alias_recent;
+    const recent = filterAliasesForAccount(
+      parseStoredAliases(rawRecent),
+      email,
+    );
+    const savedStats = ((result[statsKey] !== undefined
+      ? result[statsKey]
+      : result.alias_stats) || { total: 0, tags: {} }) as {
       total: number;
       tags: Record<string, number>;
     };
@@ -327,14 +331,16 @@ export default function Statistics() {
 
     /** Handles storage changes and reloads stats if relevant keys change. */
     const handleStorageChange = (changes: StorageChanges) => {
-      if (changes.email_accounts) {
+      if (changes.email_accounts || changes.base_email) {
         loadActiveEmailAndStats();
       } else {
         const changedKeys = Object.keys(changes);
         const relevantChange = changedKeys.some(
           (key) =>
             key.startsWith("gmail_alias_recent_") ||
-            key.startsWith("alias_stats_"),
+            key.startsWith("alias_stats_") ||
+            key === "gmail_alias_recent" ||
+            key === "alias_stats",
         );
         if (relevantChange) {
           loadActiveEmailAndStats();

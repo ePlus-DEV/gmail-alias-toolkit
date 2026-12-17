@@ -773,5 +773,160 @@
   },
   "userGuide": {
     "message": "उपयोगकर्ता मार्गदर्शिका"
+  },
+  "addSiteRule": {
+    "message": "+ साइट नियम जोड़ें"
+  },
+  "aliasNotePlaceholder": {
+    "message": "नोट जोड़ें (उदा. बिलिंग, साइनअप)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "सक्रिय वेबसाइट पहचानी गई"
+  },
+  "deleteSiteRule": {
+    "message": "साइट नियम हटाएं"
+  },
+  "editNote": {
+    "message": "नोट संपादित करें"
+  },
+  "editSiteRule": {
+    "message": "साइट नियम संपादित करें"
+  },
+  "fillOnPage": {
+    "message": "पेज पर भरें"
+  },
+  "filled": {
+    "message": "भरा गया"
+  },
+  "generateAndFill": {
+    "message": "बनाएं और भरें"
+  },
+  "importMerge": {
+    "message": "मर्ज करें"
+  },
+  "importPreviewFullNote": {
+    "message": "मौजूदा डेटा के साथ इस बैकअप को मर्ज करना या बदलना चुनें।"
+  },
+  "importPreviewLegacyNote": {
+    "message": "पुरानी सेटिंग फ़ाइल मिली। सेटिंग्स और प्रीसेट बहाल किए जाएंगे।"
+  },
+  "importPreviewTitle": {
+    "message": "आयात पूर्वावलोकन"
+  },
+  "importReplace": {
+    "message": "बदलें"
+  },
+  "keyboardShortcuts": {
+    "message": "कीबोर्ड शॉर्टकट"
+  },
+  "mainAccountLabel": {
+    "message": "मुख्य खाता:"
+  },
+  "noSiteRules": {
+    "message": "अभी कोई साइट नियम नहीं"
+  },
+  "noteForAlias": {
+    "message": "$ALIAS$ के लिए नोट",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "पूर्वावलोकन:"
+  },
+  "previousWebsiteAlias": {
+    "message": "इस साइट पर पहले उपयोग किया गया"
+  },
+  "removePreset": {
+    "message": "प्रीसेट हटाएं"
+  },
+  "ruleActiveAccount": {
+    "message": "सक्रिय खाता"
+  },
+  "ruleModeNew": {
+    "message": "हमेशा नया"
+  },
+  "ruleModeReuse": {
+    "message": "पिछला उपयोग करें"
+  },
+  "ruleSitePlaceholder": {
+    "message": "साइट (उदा. github.com)"
+  },
+  "saveNote": {
+    "message": "नोट सहेजें"
+  },
+  "saveRule": {
+    "message": "नियम सहेजें"
+  },
+  "saveSiteRule": {
+    "message": "साइट नियम सहेजें"
+  },
+  "shortcutCloseModal": {
+    "message": "सेटिंग्स या संवाद बंद करें"
+  },
+  "shortcutContextAnywhere": {
+    "message": "कहीं भी"
+  },
+  "shortcutContextCustomTag": {
+    "message": "कस्टम टैग इनपुट में"
+  },
+  "shortcutContextModal": {
+    "message": "सेटिंग्स या QR में"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "कस्टम टैग से उपनाम बनाएं"
+  },
+  "shortcutOpenSettings": {
+    "message": "सेटिंग्स खोलें"
+  },
+  "siteRuleForHost": {
+    "message": "$HOST$ के लिए नियम",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "माह"
+  },
+  "timelineToday": {
+    "message": "आज"
+  },
+  "timelineWeek": {
+    "message": "सप्ताह"
+  },
+  "toastCopiedNoField": {
+    "message": "$EMAIL$ कॉपी किया गया (ईमेल फ़ील्ड नहीं मिला)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "$EMAIL$ भरा गया",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "नोट सहेजा गया"
+  },
+  "toastRuleDeleted": {
+    "message": "साइट नियम हटाया गया"
+  },
+  "toastRuleSaved": {
+    "message": "साइट नियम सहेजा गया"
+  },
+  "websiteRules": {
+    "message": "वेबसाइट उपनाम नियम"
+  },
+  "websiteRulesDescription": {
+    "message": "विशिष्ट डोमेन के लिए पसंदीदा टैग, खाता और पुन: उपयोग नियम सेट करें।"
   }
 }

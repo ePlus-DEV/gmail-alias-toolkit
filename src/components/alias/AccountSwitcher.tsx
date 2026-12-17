@@ -10,6 +10,7 @@ import {
   SelectItem,
 } from "src/components/motion/select";
 import { Tooltip } from "src/components/motion/tooltip";
+import { isGmailDomain } from "../../../entrypoints/popup/utils";
 import { t } from "../../../lib/i18n";
 
 export interface EmailAccount {
@@ -120,6 +121,9 @@ function QuickAddAccountForm({
         value={newAccountEmail}
         onChange={onNewAccountEmailChange}
         onBlur={onNewAccountBlur}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onAddAccount();
+        }}
         placeholder={t("emailPlaceholder")}
         leftIcon={<UserRound className="h-4 w-4" />}
         error={addAccountError || undefined}
@@ -138,13 +142,16 @@ function QuickAddAccountForm({
         type="text"
         value={newAccountLabel}
         onChange={onNewAccountLabelChange}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onAddAccount();
+        }}
         placeholder={t("accountLabelPlaceholder")}
         leftIcon={<Tag className="h-4 w-4" />}
       />
       <div className="flex gap-2">
         <Button
           onClick={onAddAccount}
-          disabled={!newAccountEmail.trim() || !newAccountEmail.includes("@")}
+          disabled={!newAccountEmail.trim()}
           fullWidth
           ripple
         >
@@ -198,13 +205,11 @@ export default function AccountSwitcher(props: AccountSwitcherProps) {
           onCancelAddAccount={onCancelAddAccount}
         />
       )}
-      {baseEmail &&
-        !baseEmail.includes("@gmail.com") &&
-        baseEmail.includes("@") && (
-          <p className="mt-2 text-xs font-medium text-accent">
-            {t("gmailWarning")}
-          </p>
-        )}
+      {baseEmail && !isGmailDomain(baseEmail) && baseEmail.includes("@") && (
+        <p className="mt-2 text-xs font-medium text-accent">
+          {t("gmailWarning")}
+        </p>
+      )}
     </div>
   );
 }

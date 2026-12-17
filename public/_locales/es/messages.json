@@ -773,5 +773,160 @@
   },
   "userGuide": {
     "message": "Guía del usuario"
+  },
+  "addSiteRule": {
+    "message": "+ Añadir regla de sitio"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Añadir una nota (ej., compras, factura)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Sitio web activo detectado"
+  },
+  "deleteSiteRule": {
+    "message": "Eliminar regla de sitio"
+  },
+  "editNote": {
+    "message": "Editar nota"
+  },
+  "editSiteRule": {
+    "message": "Editar regla de sitio"
+  },
+  "fillOnPage": {
+    "message": "Rellenar en la página"
+  },
+  "filled": {
+    "message": "Rellenado"
+  },
+  "generateAndFill": {
+    "message": "Generar y rellenar"
+  },
+  "importMerge": {
+    "message": "Combinar"
+  },
+  "importPreviewFullNote": {
+    "message": "Elige si deseas combinar esta copia de seguridad o reemplazar los datos actuales."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Se detectó un archivo antiguo. Se restaurarán ajustes y preajustes."
+  },
+  "importPreviewTitle": {
+    "message": "Vista previa de importación"
+  },
+  "importReplace": {
+    "message": "Reemplazar"
+  },
+  "keyboardShortcuts": {
+    "message": "Atajos de teclado"
+  },
+  "mainAccountLabel": {
+    "message": "Cuenta principal:"
+  },
+  "noSiteRules": {
+    "message": "Aún no hay reglas de sitio"
+  },
+  "noteForAlias": {
+    "message": "Nota para $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Vista previa:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Usado anteriormente en este sitio"
+  },
+  "removePreset": {
+    "message": "Eliminar preajuste"
+  },
+  "ruleActiveAccount": {
+    "message": "Cuenta activa"
+  },
+  "ruleModeNew": {
+    "message": "Siempre nuevo"
+  },
+  "ruleModeReuse": {
+    "message": "Reutilizar anterior"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Sitio (ej., github.com)"
+  },
+  "saveNote": {
+    "message": "Guardar nota"
+  },
+  "saveRule": {
+    "message": "Guardar regla"
+  },
+  "saveSiteRule": {
+    "message": "Guardar regla de sitio"
+  },
+  "shortcutCloseModal": {
+    "message": "Cerrar ajustes o ventana"
+  },
+  "shortcutContextAnywhere": {
+    "message": "En cualquier lugar"
+  },
+  "shortcutContextCustomTag": {
+    "message": "En el campo de etiqueta"
+  },
+  "shortcutContextModal": {
+    "message": "En ajustes o ventana QR"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Generar alias con etiqueta"
+  },
+  "shortcutOpenSettings": {
+    "message": "Abrir ajustes"
+  },
+  "siteRuleForHost": {
+    "message": "Regla para $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Mes"
+  },
+  "timelineToday": {
+    "message": "Hoy"
+  },
+  "timelineWeek": {
+    "message": "Semana"
+  },
+  "toastCopiedNoField": {
+    "message": "Copiado $EMAIL$ (sin campo de correo en la página)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "Rellenado $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Nota guardada"
+  },
+  "toastRuleDeleted": {
+    "message": "Regla eliminada"
+  },
+  "toastRuleSaved": {
+    "message": "Regla guardada"
+  },
+  "websiteRules": {
+    "message": "Reglas por sitio web"
+  },
+  "websiteRulesDescription": {
+    "message": "Define una etiqueta, cuenta y reutilización preferidas para cada dominio."
   }
 }

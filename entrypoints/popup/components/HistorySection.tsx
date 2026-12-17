@@ -1,5 +1,5 @@
-/** Recent aliases list with search, filter, pagination, and bulk selection. */
-import { useMemo } from "react";
+/** Recent aliases list with search, filter, pagination, notes, and bulk selection. */
+import { useMemo, useState } from "react";
 import Button from "./Button";
 import Input from "./Input";
 import {
@@ -8,7 +8,9 @@ import {
   ChevronsLeft,
   ChevronsRight,
   QrCode,
+  Send,
   Star,
+  StickyNote,
 } from "lucide-react";
 import {
   Select,
@@ -22,12 +24,9 @@ import { Tooltip } from "src/components/motion/tooltip";
 import { Table, type TableColumn } from "src/components/motion/table";
 import { AnimatedBadge } from "src/components/motion/animated-badge";
 import { t } from "../../../lib/i18n";
-import { getAliasTags, paginateItems } from "../utils";
+import { getAliasTags, paginateItems, type StoredAliasEntry } from "../utils";
 
-interface Alias {
-  email: string;
-  timestamp: number;
-}
+type Alias = StoredAliasEntry;
 
 /** Shortens long email aliases while keeping the domain readable. */
 function shortenEmail(email: string) {
@@ -58,15 +57,19 @@ interface HistorySectionProps {
   selectedAliases: Set<string>;
   setSelectedAliases: (set: Set<string>) => void;
   filteredAliases: Alias[];
+  availableTags?: string[];
+  canFillActiveTab?: boolean;
   exportAliases: (format: "csv" | "json") => void;
   deleteSelected: () => void;
   toggleSelectAlias: (email: string) => void;
   toggleFavorite: (email: string) => void;
   copyToClipboard: (email: string) => Promise<void>;
+  onFillAlias?: (email: string, website?: string) => Promise<boolean>;
+  onUpdateNote?: (email: string, note: string) => Promise<void>;
   setQrAlias: (email: string | null) => void;
 }
 
-/** Recent aliases list with search, filter, pagination, and bulk selection. */
+/** Recent aliases list with search, filter, pagination, notes, and bulk selection. */
 export default function HistorySection({
   recentAliases,
   favorites,
@@ -87,14 +90,39 @@ export default function HistorySection({
   selectedAliases,
   setSelectedAliases,
   filteredAliases,
+  availableTags,
+  canFillActiveTab,
   exportAliases,
   deleteSelected,
   toggleSelectAlias,
   toggleFavorite,
   copyToClipboard,
+  onFillAlias,
+  onUpdateNote,
   setQrAlias,
 }: HistorySectionProps) {
+  const [editingNoteAlias, setEditingNoteAlias] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+
   if (recentAliases.length === 0 && favorites.length === 0) return null;
+
+  const allSelectedInView =
+    filteredAliases.length > 0 &&
+    selectedAliases.size === filteredAliases.length;
+
+  /** Opens the inline note editor prefilled with any existing note. */
+  const handleStartEditNote = (alias: Alias) => {
+    setEditingNoteAlias(alias.email);
+    setNoteDraft(alias.note || "");
+  };
+
+  /** Saves the edited note and closes the inline note editor. */
+  const handleSaveNote = async () => {
+    if (!editingNoteAlias || !onUpdateNote) return;
+    await onUpdateNote(editingNoteAlias, noteDraft);
+    setEditingNoteAlias(null);
+    setNoteDraft("");
+  };
 
   // skipcq: JS-0415
   return (
@@ -120,7 +148,7 @@ export default function HistorySection({
             </AnimatedBadge>
           </div>
         </div>
-        {viewMode === "all" && recentAliases.length > 0 && (
+        {recentAliases.length > 0 && (
           <div className="flex shrink-0 items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-sm">
             <Tooltip content={t("exportAsCsv")}>
               <Button
@@ -144,24 +172,26 @@ export default function HistorySection({
                 JSON
               </Button>
             </Tooltip>
-            <Tooltip content={t("selectAliases")}>
-              <Button
-                onClick={() => {
-                  setIsSelectMode(!isSelectMode);
-                  setSelectedAliases(new Set());
-                }}
-                variant={isSelectMode ? "primary" : "ghost"}
-                size="sm"
-                className={`h-7 rounded-lg px-2 text-[11px] transition-colors ${
-                  isSelectMode
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-                aria-label={t("selectAliases")}
-              >
-                {t("select")}
-              </Button>
-            </Tooltip>
+            {viewMode === "all" && (
+              <Tooltip content={t("selectAliases")}>
+                <Button
+                  onClick={() => {
+                    setIsSelectMode(!isSelectMode);
+                    setSelectedAliases(new Set());
+                  }}
+                  variant={isSelectMode ? "primary" : "ghost"}
+                  size="sm"
+                  className={`h-7 rounded-lg px-2 text-[11px] transition-colors ${
+                    isSelectMode
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                  aria-label={t("selectAliases")}
+                >
+                  {t("select")}
+                </Button>
+              </Tooltip>
+            )}
           </div>
         )}
       </div>
@@ -171,7 +201,7 @@ export default function HistorySection({
         <div className="mb-3 flex items-center gap-2 p-2 bg-primary/10 rounded-lg">
           <Button
             onClick={() => {
-              if (selectedAliases.size === filteredAliases.length) {
+              if (allSelectedInView) {
                 setSelectedAliases(new Set());
               } else {
                 setSelectedAliases(
@@ -179,13 +209,12 @@ export default function HistorySection({
                 );
               }
             }}
+            disabled={filteredAliases.length === 0}
             variant="ghost"
             size="sm"
             className="text-xs font-medium text-primary hover:text-foreground"
           >
-            {selectedAliases.size === filteredAliases.length
-              ? t("deselectAll")
-              : t("selectAll")}
+            {allSelectedInView ? t("deselectAll") : t("selectAll")}
           </Button>
           <span className="text-xs text-muted-foreground flex-1">
             {t("selectedCount", String(selectedAliases.size))}
@@ -234,7 +263,11 @@ export default function HistorySection({
           </div>
         </Button>
         <Button
-          onClick={() => setViewMode("favorites")}
+          onClick={() => {
+            setViewMode("favorites");
+            setIsSelectMode(false);
+            setSelectedAliases(new Set());
+          }}
           variant="ghost"
           className={`h-9 rounded-lg px-3 text-xs font-medium transition-all ${
             viewMode === "favorites"
@@ -261,6 +294,47 @@ export default function HistorySection({
         </Button>
       </div>
 
+      {/* Inline note editor */}
+      {editingNoteAlias && onUpdateNote && (
+        <div className="mb-2.5 space-y-2 rounded-xl border border-border bg-muted/45 p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-mono text-[11px] font-semibold text-foreground">
+              {t("noteForAlias", shortenEmail(editingNoteAlias))}
+            </span>
+          </div>
+          <Input
+            type="text"
+            value={noteDraft}
+            onChange={setNoteDraft}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                handleSaveNote();
+              }
+              if (e.key === "Escape") setEditingNoteAlias(null);
+            }}
+            placeholder={t("aliasNotePlaceholder")}
+            className="w-full"
+          />
+          <div className="flex justify-end gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditingNoteAlias(null)}
+              className="h-7 rounded-lg px-2.5 text-xs"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleSaveNote}
+              className="h-7 rounded-lg px-3 text-xs"
+            >
+              {t("saveNote")}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Search and filters */}
       <div className="mb-3 space-y-2">
         <div className="relative">
@@ -277,6 +351,7 @@ export default function HistorySection({
               variant="ghost"
               size="icon"
               className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground dark:hover:text-muted-foreground"
+              aria-label={t("close")}
             >
               <svg
                 className="w-4 h-4"
@@ -306,7 +381,7 @@ export default function HistorySection({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("allTags")}</SelectItem>
-              {getAliasTags(recentAliases).map((tag) => (
+              {(availableTags ?? getAliasTags(recentAliases)).map((tag) => (
                 <SelectItem key={tag} value={tag}>
                   {tag}
                 </SelectItem>
@@ -345,6 +420,9 @@ export default function HistorySection({
         favorites={favorites}
         toggleFavorite={toggleFavorite}
         copyToClipboard={copyToClipboard}
+        canFillActiveTab={canFillActiveTab}
+        onFillAlias={onFillAlias}
+        onStartEditNote={onUpdateNote ? handleStartEditNote : undefined}
         setQrAlias={setQrAlias}
         viewMode={viewMode}
       />
@@ -352,7 +430,7 @@ export default function HistorySection({
   );
 }
 
-/** Paginated list of aliases with copy, favorite, and QR actions. */
+/** Paginated list of aliases with copy, fill, note, favorite, and QR actions. */
 function HistoryList({
   filteredAliases,
   currentPage,
@@ -365,6 +443,9 @@ function HistoryList({
   favorites,
   toggleFavorite,
   copyToClipboard,
+  canFillActiveTab,
+  onFillAlias,
+  onStartEditNote,
   setQrAlias,
   viewMode,
 }: {
@@ -379,6 +460,9 @@ function HistoryList({
   favorites: string[];
   toggleFavorite: (email: string) => void;
   copyToClipboard: (email: string) => Promise<void>;
+  canFillActiveTab?: boolean;
+  onFillAlias?: (email: string, website?: string) => Promise<boolean>;
+  onStartEditNote?: (alias: Alias) => void;
   setQrAlias: (email: string | null) => void;
   viewMode: "all" | "favorites";
 }) {
@@ -389,6 +473,21 @@ function HistoryList({
     startIndex,
     endIndex,
   } = paginateItems(filteredAliases, currentPage, itemsPerPage);
+  const actionsWidth = canFillActiveTab
+    ? onStartEditNote
+      ? "104px"
+      : "82px"
+    : onStartEditNote
+      ? "82px"
+      : "58px";
+  const emailWidth = isSelectMode
+    ? canFillActiveTab
+      ? "142px"
+      : "152px"
+    : canFillActiveTab
+      ? "174px"
+      : "184px";
+
   const columns = useMemo<TableColumn<Alias>[]>(
     () => [
       ...(isSelectMode
@@ -396,7 +495,7 @@ function HistoryList({
             {
               key: "select",
               header: "",
-              width: "36px",
+              width: "32px",
               align: "center" as const,
               cell: (alias: Alias) => (
                 <Checkbox
@@ -411,16 +510,23 @@ function HistoryList({
       {
         key: "email",
         header: t("aliasColumn"),
-        width: isSelectMode ? "142px" : "180px",
+        width: emailWidth,
         cell: (alias) => (
           <Tooltip content={t("copyEmailTooltip", alias.email)} side="top">
             <button
               type="button"
               onClick={() => copyToClipboard(alias.email)}
-              className="block max-w-full cursor-pointer truncate rounded px-1 py-0.5 text-left font-mono text-[12px] text-foreground transition-colors hover:bg-muted"
+              className="block max-w-full cursor-pointer rounded px-1 py-0.5 text-left transition-colors hover:bg-muted"
               aria-label={t("copyToClipboard")}
             >
-              {shortenEmail(alias.email)}
+              <span className="block truncate font-mono text-[12px] text-foreground">
+                {shortenEmail(alias.email)}
+              </span>
+              {(alias.website || alias.note) && (
+                <span className="block truncate text-[10px] text-muted-foreground">
+                  {[alias.website, alias.note].filter(Boolean).join(" · ")}
+                </span>
+              )}
             </button>
           </Tooltip>
         ),
@@ -429,13 +535,43 @@ function HistoryList({
       {
         key: "actions",
         header: "",
-        width: "58px",
+        width: actionsWidth,
         align: "left",
         cell: (alias) => {
           const isFavorited = favorites.includes(alias.email);
 
           return (
-            <div className="flex w-max items-center gap-1 rounded-md border border-border bg-background p-0.5 shadow-sm">
+            <div className="flex w-max items-center gap-0.5 rounded-md border border-border bg-background p-0.5 shadow-sm">
+              {canFillActiveTab && onFillAlias && (
+                <Tooltip content={t("fillOnPage")}>
+                  <Button
+                    onClick={() => onFillAlias(alias.email, alias.website)}
+                    variant="ghost"
+                    size="icon"
+                    className="h-[22px] w-[22px] rounded p-0 text-muted-foreground transition-colors hover:bg-background hover:text-primary focus:outline-none"
+                    aria-label={t("fillOnPage")}
+                  >
+                    <Send className="h-3 w-3" />
+                  </Button>
+                </Tooltip>
+              )}
+              {onStartEditNote && (
+                <Tooltip content={alias.note ? alias.note : t("editNote")}>
+                  <Button
+                    onClick={() => onStartEditNote(alias)}
+                    variant="ghost"
+                    size="icon"
+                    className={`h-[22px] w-[22px] rounded p-0 transition-colors hover:bg-background focus:outline-none ${
+                      alias.note
+                        ? "text-primary hover:text-primary"
+                        : "text-muted-foreground hover:text-primary"
+                    }`}
+                    aria-label={t("editNote")}
+                  >
+                    <StickyNote className="h-3 w-3" />
+                  </Button>
+                </Tooltip>
+              )}
               <Tooltip content={t("showQrCode")}>
                 <Button
                   onClick={() => setQrAlias(alias.email)}
@@ -477,9 +613,14 @@ function HistoryList({
       },
     ],
     [
+      actionsWidth,
+      canFillActiveTab,
       copyToClipboard,
+      emailWidth,
       favorites,
       isSelectMode,
+      onFillAlias,
+      onStartEditNote,
       selectedAliases,
       setQrAlias,
       toggleFavorite,
@@ -538,7 +679,7 @@ function HistoryList({
         data={paginatedAliases}
         columns={columns}
         getRowId={(alias) => alias.email}
-        rowHeight={44}
+        rowHeight={48}
         height="auto"
         defaultSort={null}
         emptyState={t("noResultsFound")}

@@ -12,13 +12,21 @@ import {
   generateSuggestionsForWebsite,
   saveWebsiteAlias,
 } from "src/services/websiteAliasService";
+import { getWebsiteRuleForUrl } from "src/services/siteRulesService";
+import {
+  clampQuickCount,
+  createCustomAlias,
+  escapeHtml,
+  generateQuickTricks,
+} from "src/utils/inlineAliasHelpers";
 import {
   generateRandomAliases,
   filterAliases,
-  getAccountStorageKey,
   getAliasTags,
-  getDotVariationCandidates,
+  mergeFavoriteAliases,
   paginateItems,
+  resolveActiveAccountEmail,
+  validateEmail,
   type RandomFormat,
 } from "../popup/utils";
 import "./email-helper.css";
@@ -32,13 +40,27 @@ const ICON_HTML = `
 </svg>
 `;
 
+const EMAIL_INPUT_SELECTOR =
+  'input[type="email"], input[autocomplete="email" i], input[inputmode="email" i], input[name*="email" i], input[placeholder*="email" i], input[id*="email" i], input[aria-label*="email" i]';
+
 interface EmailInputElement extends HTMLInputElement {
   __gmailAliasIcon?: HTMLElement;
   __gmailAliasPosition?: () => void;
   __gmailAliasCleanup?: () => void;
 }
 
+interface PreviewSessionState {
+  active: boolean;
+  committed: boolean;
+  savedValue: string;
+}
+
+type InlinePopupElement = HTMLDivElement & {
+  __gmailAliasClose?: () => void;
+};
+
 let inlineDisabledForCurrentSite = false;
+let lastContextMenuTarget: HTMLElement | null = null;
 
 /** Resolves a usable website URL inside regular and about:blank/srcdoc frames. */
 function currentPageUrl(): string {
@@ -66,8 +88,21 @@ function currentSiteHostname(): string {
   }
 }
 
+/** Closes any open inline alias popups cleanly, running registered listener cleanups. */
+function closeAllInlinePopups() {
+  document.querySelectorAll(".gmail-alias-popup").forEach((element) => {
+    const popupEl = element as InlinePopupElement;
+    if (popupEl.__gmailAliasClose) {
+      popupEl.__gmailAliasClose();
+    } else {
+      popupEl.remove();
+    }
+  });
+}
+
 /** Removes all inline helper icons and popups from the page. */
 function removeInlineHelpers() {
+  closeAllInlinePopups();
   document
     .querySelectorAll<EmailInputElement>("input")
     .forEach((input) => input.__gmailAliasCleanup?.());
@@ -94,16 +129,6 @@ async function disableInlineForCurrentSite() {
   removeInlineHelpers();
 }
 
-/** Escape HTML special characters to prevent XSS attacks. */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 interface SuggestionData {
   activeEmail: string;
   previousAlias: string | null;
@@ -116,32 +141,7 @@ interface StoredAccountData {
   base_email?: string;
 }
 
-/** Removes accidental text appended after a configured Gmail domain. */
-function normalizeConfiguredEmail(email: string): string {
-  const trimmed = email.trim();
-  const gmailMatch = trimmed.match(
-    /^([^@\s]+)@(gmail\.com|googlemail\.com)(?:[^@\s]+)?$/i,
-  );
-
-  return gmailMatch
-    ? `${gmailMatch[1]}@${gmailMatch[2].toLowerCase()}`
-    : trimmed;
-}
-
-/** Returns the configured active account with safe legacy fallbacks. */
-function resolveActiveEmail(accountData: StoredAccountData): string {
-  const accounts = Array.isArray(accountData.email_accounts)
-    ? accountData.email_accounts
-    : [];
-  return normalizeConfiguredEmail(
-    accounts.find((account) => account.isActive)?.email ||
-      accountData.base_email ||
-      accounts[0]?.email ||
-      "your.email@gmail.com",
-  );
-}
-
-/** Fetch suggestion data for current page. */
+/** Fetch suggestion data for current page while respecting saved site rules. */
 async function fetchSuggestions(): Promise<SuggestionData | null> {
   const pageUrl = currentPageUrl();
   const normalized = normalizeHostname(pageUrl);
@@ -153,19 +153,24 @@ async function fetchSuggestions(): Promise<SuggestionData | null> {
       "email_accounts",
       "base_email",
     ])) as StoredAccountData;
-    email = resolveActiveEmail(accountResult);
+    email = resolveActiveAccountEmail(accountResult);
   } catch {
-    // Storage access failed; cannot determine real account
     return null;
   }
 
+  const rule = await getWebsiteRuleForUrl(pageUrl).catch(() => null);
+  const effectiveEmail =
+    rule?.accountEmail && validateEmail(rule.accountEmail).isValid
+      ? rule.accountEmail
+      : email;
+
   const [previousResult, suggestionsResult] = await Promise.allSettled([
-    getPreviousAliasForWebsite(email, pageUrl),
-    generateSuggestionsForWebsite(email, pageUrl),
+    getPreviousAliasForWebsite(effectiveEmail, pageUrl),
+    generateSuggestionsForWebsite(effectiveEmail, pageUrl),
   ]);
 
   return {
-    activeEmail: email,
+    activeEmail: effectiveEmail,
     previousAlias:
       previousResult.status === "fulfilled"
         ? previousResult.value?.alias || null
@@ -176,13 +181,93 @@ async function fetchSuggestions(): Promise<SuggestionData | null> {
   };
 }
 
-/** Create popup element with suggestions. */
+/** Updates an input value safely for React/Vue/Angular without stealing focus during hover previews. */
+function setInputValue(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  value: string,
+  options: { focus?: boolean; dispatchChange?: boolean } = {},
+) {
+  const prototype =
+    input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+  const nativeSetter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+
+  if (nativeSetter) {
+    nativeSetter.call(input, value);
+  } else {
+    input.value = value;
+  }
+
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  if (options.dispatchChange) {
+    input.dispatchEvent(
+      new Event("change", { bubbles: true, composed: true }),
+    );
+  }
+  if (options.focus) {
+    input.focus();
+  }
+}
+
+/** Fill email input with alias and focus it cleanly. */
+function fillInput(input: EmailInputElement, alias: string) {
+  setInputValue(input, alias, { focus: true, dispatchChange: true });
+}
+
+/** Binds non-focus-stealing hover preview and explicit click selection to alias option elements. */
+function bindPreviewAndSelect(
+  elements: Iterable<HTMLElement>,
+  input: EmailInputElement | undefined,
+  previewState: PreviewSessionState,
+  onSelect: (alias: string, recordUsage?: boolean) => void,
+  closePopup: () => void,
+  recordUsage = true,
+) {
+  for (const element of elements) {
+    element.addEventListener("mouseenter", () => {
+      const alias = element.dataset.alias;
+      if (!alias || !input) return;
+      if (!previewState.active) {
+        previewState.savedValue = input.value;
+        previewState.active = true;
+      }
+      setInputValue(input, alias, { focus: false, dispatchChange: false });
+      input.classList.add("gmail-alias-input-preview");
+    });
+
+    element.addEventListener("mouseleave", () => {
+      if (!input || previewState.committed || !previewState.active) return;
+      setInputValue(input, previewState.savedValue, {
+        focus: false,
+        dispatchChange: false,
+      });
+      input.classList.remove("gmail-alias-input-preview");
+      previewState.active = false;
+    });
+
+    element.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const alias = element.dataset.alias;
+      if (!alias) return;
+      previewState.committed = true;
+      previewState.active = false;
+      input?.classList.remove("gmail-alias-input-preview");
+      onSelect(alias, recordUsage);
+      closePopup();
+    });
+  }
+}
+
+/** Create popup element with suggestions, quick generators, and history. */
 function createPopup(
   data: SuggestionData,
   onSelect: (alias: string, recordUsage?: boolean) => void,
   input?: EmailInputElement,
-) {
-  const popup = document.createElement("div");
+  onAfterClose?: () => void,
+): InlinePopupElement {
+  const popup = document.createElement("div") as InlinePopupElement;
   const isFirefox =
     browser.runtime.getURL("").startsWith("moz-extension://") ||
     navigator.userAgent.includes("Firefox");
@@ -207,12 +292,14 @@ function createPopup(
     font-size: 14px;
     color: #1f2937;
   `;
+
   const safeWebsite = escapeHtml(data.website);
   const safePreviousAlias = data.previousAlias
     ? escapeHtml(data.previousAlias)
     : "";
   const labels = {
     close: escapeHtml(t("close")),
+    mainAccount: escapeHtml(t("mainAccountLabel")),
     suggestions: escapeHtml(t("generatedAliases")),
     generate: escapeHtml(t("generate")),
     history: escapeHtml(t("recentAliases")),
@@ -244,6 +331,7 @@ function createPopup(
     userGuide: escapeHtml(t("userGuide")),
     reportReview: escapeHtml(t("reportReview")),
   };
+
   popup.innerHTML = `
     <div class="gmail-alias-popup-header" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; background: #f9fafb; border-radius: 8px 8px 0 0;">
       <span class="gmail-alias-popup-title" title="${safeWebsite}" style="font-weight: 600; font-size: 13px; color: #374151;">${labels.extensionName}</span>
@@ -262,19 +350,19 @@ function createPopup(
             <path d="M4 4l16 16" />
           </svg>
         </button>
-        <button class="gmail-alias-popup-close" style="background: none; border: none; cursor: pointer; font-size: 20px; color: #9ca3af; padding: 0; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; transition: color 0.2s ease;" aria-label="${labels.close}">✕</button>
+        <button class="gmail-alias-popup-close" type="button" style="background: none; border: none; cursor: pointer; font-size: 20px; color: #9ca3af; padding: 0; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; transition: color 0.2s ease;" aria-label="${labels.close}">✕</button>
       </div>
     </div>
     <div class="gmail-alias-popup-tabs" style="display: flex; border-bottom: 1px solid #e5e7eb; background: #f9fafb;">
-      <button class="gmail-alias-popup-tab active" data-tab="suggestions" style="flex: 1; padding: 10px; border: none; background: none; border-bottom: 2px solid transparent; font-weight: 600; font-size: 12px; color: #6b7280; cursor: pointer; transition: all 0.2s ease; text-transform: capitalize;">${labels.suggestions}</button>
-      <button class="gmail-alias-popup-tab" data-tab="generate" style="flex: 1; padding: 10px; border: none; background: none; border-bottom: 2px solid transparent; font-weight: 600; font-size: 12px; color: #6b7280; cursor: pointer; transition: all 0.2s ease; text-transform: capitalize;">${labels.generate}</button>
-      <button class="gmail-alias-popup-tab" data-tab="history" style="flex: 1; padding: 10px; border: none; background: none; border-bottom: 2px solid transparent; font-weight: 600; font-size: 12px; color: #6b7280; cursor: pointer; transition: all 0.2s ease; text-transform: capitalize;">${labels.history}</button>
+      <button class="gmail-alias-popup-tab active" type="button" data-tab="suggestions" style="flex: 1; padding: 10px; border: none; background: none; border-bottom: 2px solid transparent; font-weight: 600; font-size: 12px; color: #6b7280; cursor: pointer; transition: all 0.2s ease; text-transform: capitalize;">${labels.suggestions}</button>
+      <button class="gmail-alias-popup-tab" type="button" data-tab="generate" style="flex: 1; padding: 10px; border: none; background: none; border-bottom: 2px solid transparent; font-weight: 600; font-size: 12px; color: #6b7280; cursor: pointer; transition: all 0.2s ease; text-transform: capitalize;">${labels.generate}</button>
+      <button class="gmail-alias-popup-tab" type="button" data-tab="history" style="flex: 1; padding: 10px; border: none; background: none; border-bottom: 2px solid transparent; font-weight: 600; font-size: 12px; color: #6b7280; cursor: pointer; transition: all 0.2s ease; text-transform: capitalize;">${labels.history}</button>
     </div>
     <div class="gmail-alias-popup-content" style="padding: 12px; max-height: 320px; overflow-y: auto;">
       <div class="gmail-alias-popup-tab-content active" data-tab-content="suggestions">
         <div class="gmail-alias-base-email-section" style="margin-bottom: 12px;">
-          <div class="gmail-alias-base-label" style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; letter-spacing: 0.5px;">Main Account:</div>
-          <button class="gmail-alias-base-email" data-alias="${escapeHtml(data.activeEmail)}" style="display: block; width: 100%; padding: 8px 12px; background: #f0f9ff; border: 2px solid #3b82f6; border-radius: 6px; font-family: 'Monaco', 'Courier New', monospace; font-size: 12px; color: #1e40af; cursor: pointer; text-align: left; transition: all 0.2s ease; font-weight: 500;">
+          <div class="gmail-alias-base-label" style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; letter-spacing: 0.5px;">${labels.mainAccount}</div>
+          <button type="button" class="gmail-alias-base-email" data-alias="${escapeHtml(data.activeEmail)}" style="display: block; width: 100%; padding: 8px 12px; background: #f0f9ff; border: 2px solid #3b82f6; border-radius: 6px; font-family: 'Monaco', 'Courier New', monospace; font-size: 12px; color: #1e40af; cursor: pointer; text-align: left; transition: all 0.2s ease; font-weight: 500;">
             ${escapeHtml(data.activeEmail)}
           </button>
         </div>
@@ -283,7 +371,7 @@ function createPopup(
             ? `
           <div class="gmail-alias-prev-section" style="margin-bottom: 12px;">
             <div class="gmail-alias-prev-label" style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; letter-spacing: 0.5px;">${labels.previous}:</div>
-            <button class="gmail-alias-prev-alias" data-alias="${safePreviousAlias}" style="display: block; width: 100%; padding: 8px 12px; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; font-family: 'Monaco', 'Courier New', monospace; font-size: 12px; color: #92400e; cursor: pointer; text-align: left; transition: all 0.2s ease;">
+            <button type="button" class="gmail-alias-prev-alias" data-alias="${safePreviousAlias}" style="display: block; width: 100%; padding: 8px 12px; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; font-family: 'Monaco', 'Courier New', monospace; font-size: 12px; color: #92400e; cursor: pointer; text-align: left; transition: all 0.2s ease;">
               ${safePreviousAlias}
             </button>
           </div>
@@ -310,9 +398,9 @@ function createPopup(
       </div>
       <div class="gmail-alias-popup-tab-content" data-tab-content="generate">
         <div style="display: flex; gap: 6px; margin-bottom: 10px;">
-          <button class="gmail-alias-generate-mode active" data-mode="random">${labels.random}</button>
-          <button class="gmail-alias-generate-mode" data-mode="tags">${labels.tags}</button>
-          <button class="gmail-alias-generate-mode" data-mode="tricks">${labels.tricks}</button>
+          <button type="button" class="gmail-alias-generate-mode active" data-mode="random">${labels.random}</button>
+          <button type="button" class="gmail-alias-generate-mode" data-mode="tags">${labels.tags}</button>
+          <button type="button" class="gmail-alias-generate-mode" data-mode="tricks">${labels.tricks}</button>
         </div>
         <div class="gmail-alias-generate-panel active" data-generate-panel="random">
           <div style="display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 6px;">
@@ -324,13 +412,13 @@ function createPopup(
             </select>
             <input type="number" class="gmail-alias-random-count" min="1" max="20" value="5" aria-label="${labels.numberOfAliases}">
           </div>
-          <button class="gmail-alias-quick-action gmail-alias-random-btn">${labels.generate}</button>
+          <button type="button" class="gmail-alias-quick-action gmail-alias-random-btn">${labels.generate}</button>
           <div class="gmail-alias-generated-list"></div>
         </div>
         <div class="gmail-alias-generate-panel" data-generate-panel="tags">
           <div style="display: flex; gap: 6px;">
             <input type="text" class="gmail-alias-generate-input" placeholder="${labels.tagPlaceholder}">
-            <button class="gmail-alias-generate-btn">${labels.select}</button>
+            <button type="button" class="gmail-alias-generate-btn">${labels.select}</button>
           </div>
           <div class="gmail-alias-preset-list"></div>
         </div>
@@ -344,7 +432,7 @@ function createPopup(
             </select>
             <input type="number" class="gmail-alias-trick-count" min="1" max="20" value="5" aria-label="${labels.numberOfAliases}">
           </div>
-          <button class="gmail-alias-quick-action gmail-alias-trick-btn">${labels.generateTricks}</button>
+          <button type="button" class="gmail-alias-quick-action gmail-alias-trick-btn">${labels.generateTricks}</button>
           <div class="gmail-alias-trick-list"></div>
         </div>
       </div>
@@ -390,16 +478,83 @@ function createPopup(
     </div>
   `;
 
-  // Handle close
+  const previewState: PreviewSessionState = {
+    active: false,
+    committed: false,
+    savedValue: input?.value || "",
+  };
+
+  let outsideListenerAttached = false;
+  let closed = false;
+
+  /** Closes the popup, restores un-committed input previews, and detaches document listeners. */
+  const closePopup = () => {
+    if (closed) return;
+    closed = true;
+
+    if (input) {
+      if (previewState.active && !previewState.committed) {
+        setInputValue(input, previewState.savedValue, {
+          focus: false,
+          dispatchChange: false,
+        });
+      }
+      input.classList.remove("gmail-alias-input-preview");
+      input.classList.remove("gmail-alias-input-highlight");
+    }
+
+    if (outsideListenerAttached) {
+      document.removeEventListener("click", handleOutsideClick);
+      outsideListenerAttached = false;
+    }
+    document.removeEventListener("keydown", handleEscapeKey);
+    popup.remove();
+    onAfterClose?.();
+  };
+
+  /** Closes the popup when clicking outside its bounds and outside its anchor icon. */
+  const handleOutsideClick = (e: MouseEvent) => {
+    const target = e.target as Node;
+    if (
+      !popup.contains(target) &&
+      !(target instanceof Element && target.closest(".gmail-alias-input-icon-container"))
+    ) {
+      closePopup();
+    }
+  };
+
+  /** Closes the popup when Escape is pressed and returns focus to the input. */
+  const handleEscapeKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      closePopup();
+      input?.focus();
+    }
+  };
+
+  popup.__gmailAliasClose = closePopup;
+
+  const outsideClickTimer = setTimeout(() => {
+    if (closed) return;
+    document.addEventListener("click", handleOutsideClick);
+    outsideListenerAttached = true;
+  }, 0);
+  document.addEventListener("keydown", handleEscapeKey);
+
+  // Override closePopup to also cancel pending outside-click attachment
+  const originalClose = closePopup;
+  popup.__gmailAliasClose = () => {
+    clearTimeout(outsideClickTimer);
+    originalClose();
+  };
+
+  // Handle close button
   const closeBtn = popup.querySelector(
     ".gmail-alias-popup-close",
-  ) as HTMLButtonElement;
-  if (closeBtn) {
-    closeBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      popup.remove();
-    });
-  }
+  ) as HTMLButtonElement | null;
+  closeBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    popup.__gmailAliasClose?.();
+  });
 
   const disableSiteBtn = popup.querySelector(
     ".gmail-alias-popup-disable-site",
@@ -410,7 +565,7 @@ function createPopup(
     disableSiteBtn.disabled = true;
     disableInlineForCurrentSite()
       .then(() => {
-        popup.remove();
+        popup.__gmailAliasClose?.();
       })
       .catch(() => {
         disableSiteBtn.disabled = false;
@@ -427,15 +582,15 @@ function createPopup(
     tab.addEventListener("click", () => {
       const tabName = (tab as HTMLElement).dataset.tab;
 
-      // Remove active from all tabs and contents
-      popup.querySelectorAll(".gmail-alias-popup-tab").forEach((t) => {
-        t.classList.remove("active");
+      popup.querySelectorAll(".gmail-alias-popup-tab").forEach((item) => {
+        item.classList.remove("active");
       });
-      popup.querySelectorAll(".gmail-alias-popup-tab-content").forEach((c) => {
-        c.classList.remove("active");
-      });
+      popup
+        .querySelectorAll(".gmail-alias-popup-tab-content")
+        .forEach((content) => {
+          content.classList.remove("active");
+        });
 
-      // Add active to clicked tab and corresponding content
       tab.classList.add("active");
       popup
         .querySelector(`[data-tab-content="${tabName}"]`)
@@ -443,13 +598,13 @@ function createPopup(
 
       if (tabName === "history") {
         loadHistory().catch(() => {
-          // Silently fail
+          // Handled inside loadHistory
         });
       }
     });
   });
 
-  // Switch between the compact Random, Tags, and Tricks generators.
+  // Switch between Random, Tags, and Tricks generators
   popup.querySelectorAll(".gmail-alias-generate-mode").forEach((button) => {
     button.addEventListener("click", () => {
       const mode = (button as HTMLElement).dataset.mode;
@@ -466,33 +621,33 @@ function createPopup(
     });
   });
 
-  // Handle custom generate input
+  // Handle custom tag generation input
   const generateBtn = popup.querySelector(
     ".gmail-alias-generate-btn",
-  ) as HTMLButtonElement;
+  ) as HTMLButtonElement | null;
   const generateInput = popup.querySelector(
     ".gmail-alias-generate-input",
-  ) as HTMLInputElement;
+  ) as HTMLInputElement | null;
   if (generateBtn && generateInput) {
-    generateBtn.addEventListener("click", () => {
-      const value = generateInput.value.trim();
-      if (value) {
-        onSelect(createCustomAlias(data.activeEmail, value));
-        popup.remove();
-      }
-    });
-    generateInput.addEventListener("keypress", (e) => {
+    /** Commits the custom alias generated from the inline tag field. */
+    const submitCustomInput = () => {
+      const alias = createCustomAlias(data.activeEmail, generateInput.value);
+      if (!alias) return;
+      previewState.committed = true;
+      onSelect(alias);
+      popup.__gmailAliasClose?.();
+    };
+
+    generateBtn.addEventListener("click", submitCustomInput);
+    generateInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
-        const value = generateInput.value.trim();
-        if (value) {
-          onSelect(createCustomAlias(data.activeEmail, value));
-          popup.remove();
-        }
+        e.preventDefault();
+        submitCustomInput();
       }
     });
   }
 
-  // Load the same custom tag presets used by the main popup.
+  // Load presets and default random format
   browser.storage.local.get("app_settings").then((settingsStorage) => {
     const presetList = popup.querySelector(
       ".gmail-alias-preset-list",
@@ -516,7 +671,7 @@ function createPopup(
       ? `<div class="gmail-alias-quick-label">${escapeHtml(t("yourPresets"))}</div>${presets
           .map(
             (preset) =>
-              `<button class="gmail-alias-preset-item" data-tag="${escapeHtml(preset.tag)}">${escapeHtml(preset.label)}</button>`,
+              `<button type="button" class="gmail-alias-preset-item" data-tag="${escapeHtml(preset.tag)}">${escapeHtml(preset.label)}</button>`,
           )
           .join("")}`
       : `<div class="gmail-alias-quick-empty">${escapeHtml(t("noTagsYet"))}</div>`;
@@ -525,27 +680,30 @@ function createPopup(
       .forEach((presetButton) => {
         presetButton.addEventListener("click", () => {
           const tag = (presetButton as HTMLElement).dataset.tag;
-          if (tag) {
-            onSelect(createCustomAlias(data.activeEmail, tag));
-            popup.remove();
-          }
+          if (!tag) return;
+          const alias = createCustomAlias(data.activeEmail, tag);
+          if (!alias) return;
+          previewState.committed = true;
+          onSelect(alias);
+          popup.__gmailAliasClose?.();
         });
       });
   });
 
-  // Generate a batch with the same formats as the main popup.
+  // Random generator
   const randomBtn = popup.querySelector(
     ".gmail-alias-random-btn",
-  ) as HTMLButtonElement;
+  ) as HTMLButtonElement | null;
   const randomFormat = popup.querySelector(
     ".gmail-alias-random-format",
-  ) as HTMLSelectElement;
+  ) as HTMLSelectElement | null;
   const randomCount = popup.querySelector(
     ".gmail-alias-random-count",
-  ) as HTMLInputElement;
+  ) as HTMLInputElement | null;
   const generatedList = popup.querySelector(
     ".gmail-alias-generated-list",
-  ) as HTMLElement;
+  ) as HTMLElement | null;
+
   if (randomBtn && data.activeEmail) {
     randomFormat?.addEventListener("change", async () => {
       const settingsStorage = await browser.storage.local.get("app_settings");
@@ -561,24 +719,31 @@ function createPopup(
       const count = clampQuickCount(randomCount?.value);
       const aliases = generateRandomAliases(data.activeEmail, format, count);
       if (generatedList) {
-        renderQuickAliasList(generatedList, aliases, onSelect, input);
+        renderQuickAliasList(
+          generatedList,
+          aliases,
+          previewState,
+          onSelect,
+          () => popup.__gmailAliasClose?.(),
+          input,
+        );
       }
     });
   }
 
-  // Generate commonly used Gmail trick variations.
+  // Tricks generator
   const trickBtn = popup.querySelector(
     ".gmail-alias-trick-btn",
-  ) as HTMLButtonElement;
+  ) as HTMLButtonElement | null;
   const trickType = popup.querySelector(
     ".gmail-alias-trick-type",
-  ) as HTMLSelectElement;
+  ) as HTMLSelectElement | null;
   const trickCount = popup.querySelector(
     ".gmail-alias-trick-count",
-  ) as HTMLInputElement;
+  ) as HTMLInputElement | null;
   const trickList = popup.querySelector(
     ".gmail-alias-trick-list",
-  ) as HTMLElement;
+  ) as HTMLElement | null;
   trickBtn?.addEventListener("click", () => {
     const aliases = generateQuickTricks(
       data.activeEmail,
@@ -586,10 +751,18 @@ function createPopup(
       clampQuickCount(trickCount?.value),
     );
     if (trickList) {
-      renderQuickAliasList(trickList, aliases, onSelect, input);
+      renderQuickAliasList(
+        trickList,
+        aliases,
+        previewState,
+        onSelect,
+        () => popup.__gmailAliasClose?.(),
+        input,
+      );
     }
   });
 
+  // History list state
   let currentHistory: Array<{ email: string; timestamp: number }> = [];
   let currentFavorites: string[] = [];
   let historyPage = 1;
@@ -621,15 +794,23 @@ function createPopup(
     ".gmail-alias-history-pagination",
   ) as HTMLElement | null;
 
-  /** Filters, sorts, and paginates history using the popup's shared logic. */
+  /** Filters, sorts, and paginates history including favorites that aged out of recent items. */
   function renderHistory() {
     const historyList = popup.querySelector(
       ".gmail-alias-history-list",
     ) as HTMLElement | null;
     if (!historyList) return;
 
-    const filtered = filterAliases(currentHistory, {
-      viewMode: historyView?.value === "favorites" ? "favorites" : "all",
+    const isFavoritesView = historyView?.value === "favorites";
+    const sourceAliases = isFavoritesView
+      ? mergeFavoriteAliases(
+          currentHistory,
+          currentFavorites.map((email) => ({ email })),
+        )
+      : currentHistory;
+
+    const filtered = filterAliases(sourceAliases, {
+      viewMode: isFavoritesView ? "favorites" : "all",
       favorites: currentFavorites,
       searchQuery: historySearch?.value || "",
       filterTag: historyTag?.value || "all",
@@ -654,20 +835,19 @@ function createPopup(
     }
 
     if (page.items.length === 0) {
-      const emptyMessage =
-        currentHistory.length === 0
-          ? t("noResultsFound")
-          : historyView?.value === "favorites"
-            ? t("noFavoritesYet")
-            : t("noResultsFound");
-      historyList.innerHTML = `<div class="gmail-alias-quick-empty">${emptyMessage}</div>`;
+      const emptyMessage = isFavoritesView
+        ? t("noFavoritesYet")
+        : t("noResultsFound");
+      historyList.innerHTML = `<div class="gmail-alias-quick-empty">${escapeHtml(emptyMessage)}</div>`;
       return;
     }
 
     renderQuickAliasList(
       historyList,
       page.items.map((item) => item.email),
+      previewState,
       onSelect,
+      () => popup.__gmailAliasClose?.(),
       input,
       false,
     );
@@ -701,7 +881,7 @@ function createPopup(
   async function loadHistory() {
     const historyList = popup.querySelector(
       ".gmail-alias-history-list",
-    ) as HTMLElement;
+    ) as HTMLElement | null;
     if (!historyList) return;
 
     try {
@@ -711,21 +891,26 @@ function createPopup(
 
       if (historyTag) {
         const selectedTag = historyTag.value;
+        const mergedForTags = mergeFavoriteAliases(
+          currentHistory,
+          currentFavorites.map((email) => ({ email })),
+        );
+        const availableTags = getAliasTags(mergedForTags);
         historyTag.innerHTML = [
-          `<option value="all">${escapeHtml(t("allTags"))}</option>`,
-          ...getAliasTags(currentHistory).map(
+          `<option value="all">${labels.allTags}</option>`,
+          ...availableTags.map(
             (tag) =>
               `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`,
           ),
         ].join("");
-        historyTag.value = getAliasTags(currentHistory).includes(selectedTag)
+        historyTag.value = availableTags.includes(selectedTag)
           ? selectedTag
           : "all";
       }
       renderHistory();
     } catch {
-      // Show distinct error state with retry option
       const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
       retryBtn.textContent = t("retry") || "Retry";
       retryBtn.style.cssText = `
         margin-top: 8px;
@@ -746,7 +931,9 @@ function createPopup(
         retryBtn.style.background = "#fef2f2";
         retryBtn.style.borderColor = "#fecaca";
       };
-      retryBtn.onclick = () => loadHistory();
+      retryBtn.onclick = () => {
+        loadHistory();
+      };
 
       const errorDiv = document.createElement("div");
       errorDiv.style.cssText = `
@@ -760,6 +947,7 @@ function createPopup(
       `;
       errorDiv.textContent =
         t("storageError") || "Failed to load history. Check storage access.";
+      errorDiv.appendChild(document.createElement("br"));
       errorDiv.appendChild(retryBtn);
 
       historyList.innerHTML = "";
@@ -768,123 +956,23 @@ function createPopup(
   }
 
   loadHistory().catch(() => {
-    // Silently fail
+    // Handled inside loadHistory
   });
 
-  // Handle suggestion item hover for preview and click to select
-  if (input) {
-    const originalValue = input.value;
-    let suggestionCommitted = false;
-
-    popup.querySelectorAll(".gmail-alias-suggestion-item").forEach((item) => {
-      const alias = (item as HTMLElement).dataset.alias;
-
-      item.addEventListener("mouseenter", () => {
-        if (alias) {
-          // Show preview in input with visual indicator
-          fillInput(input, alias);
-          input.classList.add("gmail-alias-input-preview");
-        }
-      });
-
-      item.addEventListener("mouseleave", () => {
-        if (suggestionCommitted) return;
-        // Restore original input value
-        fillInput(input, originalValue);
-        input.classList.remove("gmail-alias-input-preview");
-      });
-
-      item.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (alias) {
-          suggestionCommitted = true;
-          onSelect(alias);
-          popup.remove();
-        }
-      });
-    });
-  }
-
-  // Handle base email button hover and click
-  const baseEmailBtn = popup.querySelector(
-    ".gmail-alias-base-email",
-  ) as HTMLElement;
-  if (baseEmailBtn && input) {
-    const originalValue = input.value;
-    let baseEmailCommitted = false;
-
-    baseEmailBtn.addEventListener("mouseenter", () => {
-      const alias = baseEmailBtn.dataset.alias;
-      if (alias) {
-        fillInput(input, alias);
-        input.classList.add("gmail-alias-input-preview");
-      }
-    });
-
-    baseEmailBtn.addEventListener("mouseleave", () => {
-      if (baseEmailCommitted) return;
-      fillInput(input, originalValue);
-      input.classList.remove("gmail-alias-input-preview");
-    });
-
-    baseEmailBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const alias = baseEmailBtn.dataset.alias;
-      if (alias) {
-        baseEmailCommitted = true;
-        onSelect(alias);
-        popup.remove();
-      }
-    });
-  }
-
-  // Handle previous alias button hover and click
-  const prevAliasBtn = popup.querySelector(
-    ".gmail-alias-prev-alias",
-  ) as HTMLElement;
-  if (prevAliasBtn && input) {
-    const originalValue = input.value;
-    let previousAliasCommitted = false;
-
-    prevAliasBtn.addEventListener("mouseenter", () => {
-      const alias = prevAliasBtn.dataset.alias;
-      if (alias) {
-        fillInput(input, alias);
-        input.classList.add("gmail-alias-input-preview");
-      }
-    });
-
-    prevAliasBtn.addEventListener("mouseleave", () => {
-      if (previousAliasCommitted) return;
-      fillInput(input, originalValue);
-      input.classList.remove("gmail-alias-input-preview");
-    });
-
-    prevAliasBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const alias = prevAliasBtn.dataset.alias;
-      if (alias) {
-        previousAliasCommitted = true;
-        onSelect(alias);
-        popup.remove();
-      }
-    });
-  }
-
-  // Close on outside click
-  const handleOutsideClick = (e: MouseEvent) => {
-    if (!popup.contains(e.target as Node)) {
-      popup.remove();
-      document.removeEventListener("click", handleOutsideClick);
-    }
-  };
-
-  setTimeout(() => {
-    document.addEventListener("click", handleOutsideClick);
-  }, 0);
+  // Bind shared preview & selection across suggestions, base email, and previous alias
+  const selectableOptions = Array.from(
+    popup.querySelectorAll<HTMLElement>(
+      ".gmail-alias-suggestion-item, .gmail-alias-base-email, .gmail-alias-prev-alias",
+    ),
+  );
+  bindPreviewAndSelect(
+    selectableOptions,
+    input,
+    previewState,
+    onSelect,
+    () => popup.__gmailAliasClose?.(),
+    true,
+  );
 
   return popup;
 }
@@ -895,36 +983,36 @@ function injectIcon(input: EmailInputElement) {
     input.__gmailAliasPosition?.();
     return;
   }
+  if (!document.body) return;
 
   type IconState = {
     inputResizeObserver: ResizeObserver | undefined;
-    activePopup: HTMLElement | null;
+    activePopup: InlinePopupElement | null;
     iconPlacementDirection: "left" | "right" | "above" | "below" | null;
     positionIconOutsideInput: () => void;
+    pinnedByClick: boolean;
+    pointerInsideIcon: boolean;
+    openRequestId: number;
   };
   let cleanupContainer: HTMLDivElement | undefined;
   let cleanupState: IconState | undefined;
 
   try {
-    // Create icon container (no wrapping, just for the icon)
     const iconContainer = document.createElement("div");
     cleanupContainer = iconContainer;
     iconContainer.className = "gmail-alias-input-icon-container";
+    iconContainer.setAttribute("role", "button");
+    iconContainer.setAttribute("tabindex", "0");
+    iconContainer.setAttribute("aria-label", t("extensionName"));
     iconContainer.innerHTML = ICON_HTML;
 
     const icon = iconContainer.querySelector(
       ".gmail-alias-input-icon",
-    ) as SVGElement;
-    if (!icon) {
-      return;
-    }
+    ) as SVGElement | null;
+    if (!icon) return;
 
-    // Render the fixed helper at the document root so form wrappers with
-    // overflow/contain/stacking contexts cannot clip or remove it.
     document.body.appendChild(iconContainer);
 
-    // Keep the helper outside the website's input and layout. Fixed positioning
-    // avoids colliding with native suffix icons or adjacent submit buttons.
     iconContainer.style.position = "fixed";
     iconContainer.style.pointerEvents = "auto";
     iconContainer.style.display = "flex";
@@ -938,6 +1026,7 @@ function injectIcon(input: EmailInputElement) {
     iconContainer.style.boxShadow =
       "0 3px 10px rgba(15, 23, 42, 0.18), 0 1px 2px rgba(15, 23, 42, 0.1)";
     iconContainer.style.zIndex = "999998";
+    iconContainer.style.cursor = "pointer";
 
     /** Detects compact controls or floating overlays occupying a candidate. */
     const isPlacementBlocked = (
@@ -990,11 +1079,17 @@ function injectIcon(input: EmailInputElement) {
       activePopup: null,
       iconPlacementDirection: null,
       positionIconOutsideInput: () => undefined,
+      pinnedByClick: false,
+      pointerInsideIcon: false,
+      openRequestId: 0,
     };
     cleanupState = state;
 
-    /** Cleans up positioning event listeners, observers, and removes the icon. */
+    /** Cleans up positioning listeners, active popup, observers, and removes the icon. */
     const cleanupPositioning = () => {
+      state.openRequestId += 1;
+      state.activePopup?.__gmailAliasClose?.();
+      state.activePopup = null;
       window.removeEventListener("resize", state.positionIconOutsideInput);
       window.removeEventListener(
         "scroll",
@@ -1066,7 +1161,7 @@ function injectIcon(input: EmailInputElement) {
       const inputRect = input.getBoundingClientRect();
       if (!isInputInViewport(inputRect)) {
         iconContainer.style.display = "none";
-        popup.remove();
+        (popup as InlinePopupElement).__gmailAliasClose?.();
         state.activePopup = null;
         return;
       }
@@ -1103,7 +1198,6 @@ function injectIcon(input: EmailInputElement) {
         popup.style.minWidth = `${popupWidth}px`;
         popup.style.maxWidth = `${popupWidth}px`;
 
-        // Measure again after adapting the popup width.
         const popupRect = popup.getBoundingClientRect();
         const visiblePopupHeight = Math.min(
           popupRect.height,
@@ -1152,8 +1246,6 @@ function injectIcon(input: EmailInputElement) {
               : centeredIconLeft,
           ),
         );
-        // For vertical layouts, the popup follows the icon rather than the
-        // input center so collision-adjusted icons never look detached.
         const left = Math.min(
           window.innerWidth - popupWidth - viewportPadding,
           Math.max(viewportPadding, iconLeft + iconSize / 2 - popupWidth / 2),
@@ -1195,9 +1287,8 @@ function injectIcon(input: EmailInputElement) {
       popup.style.zIndex = "999999";
     };
 
-    // Assign the positioning function (declared earlier to fix forward reference)
     state.positionIconOutsideInput = () => {
-      if (!input.isConnected) {
+      if (!input.isConnected || input.disabled || input.readOnly) {
         cleanupPositioning();
         return;
       }
@@ -1205,7 +1296,7 @@ function injectIcon(input: EmailInputElement) {
       const rect = input.getBoundingClientRect();
       if (!isInputInViewport(rect)) {
         iconContainer.style.display = "none";
-        if (state.activePopup?.isConnected) state.activePopup.remove();
+        state.activePopup?.__gmailAliasClose?.();
         state.activePopup = null;
         return;
       }
@@ -1281,20 +1372,34 @@ function injectIcon(input: EmailInputElement) {
     icon.style.width = "18px";
     icon.style.height = "18px";
 
-    let closeTimer: NodeJS.Timeout;
+    let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
-    iconContainer.addEventListener("mouseenter", async () => {
+    /** Opens the suggestion popup for this input if not already open. */
+    const openPopupForInput = async (pinned: boolean) => {
       clearTimeout(closeTimer);
+      if (pinned) {
+        state.pinnedByClick = true;
+      }
+
+      if (state.activePopup?.isConnected) {
+        return;
+      }
+
+      const requestId = ++state.openRequestId;
       icon.style.opacity = "1";
       input.classList.add("gmail-alias-input-highlight");
 
-      // Show popup on hover
-      document
-        .querySelectorAll(".gmail-alias-popup")
-        .forEach((p) => p.remove());
+      closeAllInlinePopups();
 
       const data = await fetchSuggestions();
-      if (!data) {
+      if (
+        !data ||
+        requestId !== state.openRequestId ||
+        (!state.pointerInsideIcon && !state.pinnedByClick)
+      ) {
+        if (!state.activePopup?.isConnected) {
+          input.classList.remove("gmail-alias-input-highlight");
+        }
         return;
       }
 
@@ -1314,6 +1419,7 @@ function injectIcon(input: EmailInputElement) {
                     action: "saveAliasToHistory",
                     alias,
                     accountEmail: data.activeEmail,
+                    website: data.website,
                   })
                   .then((response: { success?: boolean; error?: string }) => {
                     if (response?.error) {
@@ -1347,13 +1453,18 @@ function injectIcon(input: EmailInputElement) {
           }
         },
         input,
+        () => {
+          if (state.activePopup === popup) {
+            state.activePopup = null;
+          }
+          state.pinnedByClick = false;
+        },
       );
 
       document.body.appendChild(popup);
       state.activePopup = popup;
       positionPopupNextToInput(popup);
 
-      // Keep popup open when hovering over it
       popup.addEventListener("mouseenter", () => {
         clearTimeout(closeTimer);
       });
@@ -1365,38 +1476,68 @@ function injectIcon(input: EmailInputElement) {
       });
 
       popup.addEventListener("mouseleave", () => {
+        if (state.pinnedByClick) return;
         closeTimer = setTimeout(() => {
-          // Native select menus are rendered outside the popup bounds. Their
-          // control remains focused, so this is still an active popup session.
-          if (popup.matches(":focus-within")) return;
-          popup.remove();
-        }, 100);
+          if (popup.matches(":focus-within") || state.pinnedByClick) return;
+          popup.__gmailAliasClose?.();
+        }, 120);
       });
+    };
+
+    iconContainer.addEventListener("mouseenter", () => {
+      state.pointerInsideIcon = true;
+      openPopupForInput(false);
     });
 
     iconContainer.addEventListener("mouseleave", () => {
+      state.pointerInsideIcon = false;
       icon.style.opacity = "1";
-      input.classList.remove("gmail-alias-input-highlight");
-      // Delay close to allow mouse movement to popup (with overlap, 250ms buffer)
+      if (state.pinnedByClick) return;
+      if (!state.activePopup?.isConnected) {
+        input.classList.remove("gmail-alias-input-highlight");
+      }
       closeTimer = setTimeout(() => {
+        if (state.pinnedByClick) return;
         document
           .querySelectorAll(".gmail-alias-popup")
           .forEach((popupElement) => {
             if (!popupElement.matches(":focus-within")) {
-              popupElement.remove();
+              (popupElement as InlinePopupElement).__gmailAliasClose?.();
             }
           });
       }, 250);
     });
 
+    iconContainer.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (state.activePopup?.isConnected && state.pinnedByClick) {
+        state.activePopup.__gmailAliasClose?.();
+      } else {
+        openPopupForInput(true);
+      }
+    });
+
+    iconContainer.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (state.activePopup?.isConnected) {
+          state.activePopup.__gmailAliasClose?.();
+        } else {
+          openPopupForInput(true);
+        }
+      }
+    });
+
     input.__gmailAliasIcon = icon as unknown as HTMLElement;
   } catch {
-    // Clean up partial initialization to prevent duplicate injection
     cleanupContainer?.remove();
     input.__gmailAliasIcon = undefined;
     input.__gmailAliasPosition = undefined;
     input.__gmailAliasCleanup = undefined;
     if (cleanupState) {
+      cleanupState.activePopup?.__gmailAliasClose?.();
       cleanupState.inputResizeObserver?.disconnect();
       window.removeEventListener(
         "resize",
@@ -1411,16 +1552,13 @@ function injectIcon(input: EmailInputElement) {
   }
 }
 
-/** Restricts quick generator batch sizes to keep the inline popup responsive. */
-function clampQuickCount(value?: string): number {
-  return Math.min(20, Math.max(1, Number.parseInt(value || "5", 10) || 5));
-}
-
-/** Renders aliases as quick-fill buttons. */
+/** Renders aliases as quick-fill buttons with hover preview. */
 function renderQuickAliasList(
   container: HTMLElement,
   aliases: string[],
+  previewState: PreviewSessionState,
   onSelect: (alias: string, recordUsage?: boolean) => void,
+  closePopup: () => void,
   input?: EmailInputElement,
   recordUsage = true,
 ) {
@@ -1428,113 +1566,31 @@ function renderQuickAliasList(
     ? aliases
         .map(
           (alias) =>
-            `<button class="gmail-alias-quick-alias" data-alias="${escapeHtml(alias)}">${escapeHtml(alias)}</button>`,
+            `<button type="button" class="gmail-alias-quick-alias" data-alias="${escapeHtml(alias)}">${escapeHtml(alias)}</button>`,
         )
         .join("")
     : `<div class="gmail-alias-quick-empty">${escapeHtml(t("noResultsFound"))}</div>`;
 
-  const originalValue = input?.value || "";
-  let committed = false;
-
-  container.querySelectorAll(".gmail-alias-quick-alias").forEach((button) => {
-    button.addEventListener("mouseenter", () => {
-      const alias = (button as HTMLElement).dataset.alias;
-      if (!alias || !input) return;
-      fillInput(input, alias);
-      input.classList.add("gmail-alias-input-preview");
-    });
-
-    button.addEventListener("mouseleave", () => {
-      if (!input || committed) return;
-      fillInput(input, originalValue);
-      input.classList.remove("gmail-alias-input-preview");
-    });
-
-    button.addEventListener("click", () => {
-      const alias = (button as HTMLElement).dataset.alias;
-      if (!alias) return;
-      committed = true;
-      onSelect(alias, recordUsage);
-      button.closest(".gmail-alias-popup")?.remove();
-    });
-  });
-}
-
-/** Generates the most useful Gmail tricks for the compact helper. */
-function generateQuickTricks(
-  baseEmail: string,
-  trick: string,
-  count: number,
-): string[] {
-  const [username, domain] = baseEmail.split("@");
-  if (!username || !domain) return [];
-
-  const commonTags = [
-    "newsletter",
-    "shop",
-    "work",
-    "personal",
-    "test",
-    "promo",
-    "social",
-    "finance",
-    "travel",
-    "spam",
-  ];
-  if (trick === "plus") {
-    return commonTags
-      .slice(0, count)
-      .map((tag) => `${username}+${tag}@${domain}`);
-  }
-  if (trick === "nodots") {
-    const noDots = username.replace(/\./g, "");
-    return [
-      `${noDots}@${domain}`,
-      ...commonTags.map((tag) => `${noDots}+${tag}@${domain}`),
-    ].slice(0, count);
-  }
-
-  const outputDomain =
-    trick === "googlemail"
-      ? domain.toLowerCase() === "gmail.com"
-        ? "googlemail.com"
-        : "gmail.com"
-      : domain;
-  return getDotVariationCandidates(username, count).map(
-    (variation) => `${variation}@${outputDomain}`,
+  const buttons = Array.from(
+    container.querySelectorAll<HTMLElement>(".gmail-alias-quick-alias"),
+  );
+  bindPreviewAndSelect(
+    buttons,
+    input,
+    previewState,
+    onSelect,
+    closePopup,
+    recordUsage,
   );
 }
 
-/** Converts a custom tag into an alias, while preserving a complete email. */
-function createCustomAlias(baseEmail: string, value: string): string {
-  if (value.includes("@")) return value;
-
-  const atIndex = baseEmail.lastIndexOf("@");
-  if (atIndex <= 0) return value;
-
-  return `${baseEmail.slice(0, atIndex)}+${value}${baseEmail.slice(atIndex)}`;
-}
-
-/** Fill email input with alias (supports controlled inputs). */
-function fillInput(input: EmailInputElement, alias: string) {
-  const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "value",
-  )?.set;
-
-  if (nativeInputValueSetter) {
-    nativeInputValueSetter.call(input, alias);
-  } else {
-    input.value = alias;
-  }
-
-  ["input", "change"].forEach((eventType) => {
-    input.dispatchEvent(
-      new Event(eventType, { bubbles: true, composed: true }),
-    );
-  });
-
-  input.focus();
+/** Returns whether an email input is visible, enabled, and large enough for an inline helper. */
+function isEligibleEmailInput(input: HTMLInputElement): boolean {
+  if (!input.isConnected || input.disabled || input.readOnly) return false;
+  const style = window.getComputedStyle(input);
+  if (style.display === "none" || style.visibility === "hidden") return false;
+  const isVisible = input.offsetParent !== null || style.position === "fixed";
+  return isVisible && input.offsetWidth > 50;
 }
 
 /** Detect email inputs on page. */
@@ -1544,23 +1600,55 @@ function detectEmailInputs() {
     return;
   }
 
-  const emailInputs = document.querySelectorAll<EmailInputElement>(
-    'input[type="email"], input[name*="email" i], input[placeholder*="email" i], input[id*="email" i], input[aria-label*="email" i]',
-  );
+  // Clean up helpers for inputs that became hidden, disabled, or read-only
+  document
+    .querySelectorAll<EmailInputElement>("input")
+    .forEach((input) => {
+      if (input.__gmailAliasIcon && !isEligibleEmailInput(input)) {
+        input.__gmailAliasCleanup?.();
+      }
+    });
+
+  const emailInputs =
+    document.querySelectorAll<EmailInputElement>(EMAIL_INPUT_SELECTOR);
 
   emailInputs.forEach((input) => {
-    const isVisible = input.offsetParent !== null;
-    const isWideEnough = input.offsetWidth > 50;
-
-    if (isVisible && isWideEnough) {
+    if (isEligibleEmailInput(input)) {
       injectIcon(input);
     }
   });
 }
 
-/** Watch for dynamically added inputs. */
-function observeDOM() {
-  let debounceTimer: NodeJS.Timeout;
+/** Resolves the best editable target element for filling an alias from context menu or popup. */
+function resolveFillTarget(): HTMLElement | null {
+  /** Returns whether a DOM target is an editable, connected text/email input. */
+  const isEditable = (el: EventTarget | null): el is HTMLElement =>
+    el instanceof HTMLElement &&
+    el.isConnected &&
+    (el instanceof HTMLInputElement ||
+      el instanceof HTMLTextAreaElement ||
+      el.isContentEditable) &&
+    !(el instanceof HTMLInputElement && (el.disabled || el.readOnly)) &&
+    !(el instanceof HTMLTextAreaElement && (el.disabled || el.readOnly));
+
+  if (isEditable(document.activeElement)) {
+    return document.activeElement;
+  }
+  if (isEditable(lastContextMenuTarget)) {
+    return lastContextMenuTarget;
+  }
+
+  const detectedInputs = Array.from(
+    document.querySelectorAll<EmailInputElement>(EMAIL_INPUT_SELECTOR),
+  );
+  return detectedInputs.find((input) => isEligibleEmailInput(input)) || null;
+}
+
+/** Watch for dynamically added or updated inputs. */
+function observeDOM(): MutationObserver | null {
+  if (!document.body) return null;
+
+  let debounceTimer: ReturnType<typeof setTimeout>;
   const observer = new MutationObserver(() => {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(detectEmailInputs, 100);
@@ -1570,7 +1658,17 @@ function observeDOM() {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["type", "name", "placeholder", "id", "aria-label"],
+    attributeFilter: [
+      "type",
+      "name",
+      "placeholder",
+      "id",
+      "aria-label",
+      "autocomplete",
+      "inputmode",
+      "disabled",
+      "readonly",
+    ],
   });
 
   return observer;
@@ -1588,49 +1686,57 @@ export default defineContentScript({
       disabledSitesResult[INLINE_DISABLED_SITES_KEY],
     ).includes(currentSiteHostname());
 
-    // Setup observer immediately
     const observer = observeDOM();
-
-    // Initial detect
     detectEmailInputs();
 
-    // Listen for DOM ready events
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", detectEmailInputs);
     }
     window.addEventListener("load", detectEmailInputs);
 
-    // Listen for context menu fill requests
-    browser.runtime.onMessage.addListener((message) => {
-      if (message.action === "fillEmail" && message.email) {
-        const activeElement = document.activeElement as HTMLElement | null;
-
-        if (
-          activeElement &&
-          (activeElement.tagName === "INPUT" ||
-            activeElement.tagName === "TEXTAREA" ||
-            activeElement.isContentEditable)
-        ) {
-          if (
-            activeElement instanceof HTMLInputElement ||
-            activeElement instanceof HTMLTextAreaElement
-          ) {
-            fillInput(activeElement as EmailInputElement, message.email);
-            activeElement.dispatchEvent(new Event("input", { bubbles: true }));
-            activeElement.dispatchEvent(new Event("change", { bubbles: true }));
-          } else if (activeElement.isContentEditable) {
-            activeElement.textContent = message.email;
-            activeElement.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-
-          const originalBg = (activeElement as HTMLElement).style
-            .backgroundColor;
-          (activeElement as HTMLElement).style.backgroundColor = "#d1fae5";
-          setTimeout(() => {
-            (activeElement as HTMLElement).style.backgroundColor = originalBg;
-          }, 500);
+    document.addEventListener(
+      "contextmenu",
+      (event) => {
+        if (event.target instanceof HTMLElement) {
+          lastContextMenuTarget = event.target;
         }
+      },
+      true,
+    );
+
+    browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.action !== "fillEmail" || !message?.email) {
+        return false;
       }
+
+      const target = resolveFillTarget();
+      if (!target) {
+        sendResponse({ filled: false });
+        return false;
+      }
+
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement
+      ) {
+        setInputValue(target, message.email, {
+          focus: true,
+          dispatchChange: true,
+        });
+      } else if (target.isContentEditable) {
+        target.textContent = message.email;
+        target.dispatchEvent(new Event("input", { bubbles: true }));
+        target.focus();
+      }
+
+      const originalBg = target.style.backgroundColor;
+      target.style.backgroundColor = "#d1fae5";
+      setTimeout(() => {
+        target.style.backgroundColor = originalBg;
+      }, 500);
+
+      sendResponse({ filled: true });
+      return false;
     });
 
     browser.storage.onChanged.addListener((changes, areaName) => {
@@ -1642,9 +1748,8 @@ export default defineContentScript({
       else detectEmailInputs();
     });
 
-    // Cleanup on unload
     window.addEventListener("beforeunload", () => {
-      observer.disconnect();
+      observer?.disconnect();
     });
   },
 });

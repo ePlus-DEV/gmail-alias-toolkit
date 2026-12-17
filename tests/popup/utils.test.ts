@@ -209,7 +209,7 @@ describe("generateAlias", () => {
     "user@g mail.com",
     "user@-mail.com",
     "user@mail-.com",
-    "user@" + "a".repeat(64) + ".com",
+    `user@${"a".repeat(64)}.com`,
     "a b@gmail.com",
     "a..b@gmail.com",
     "a\x00b@gmail.com",

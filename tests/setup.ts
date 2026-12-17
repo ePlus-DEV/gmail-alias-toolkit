@@ -4,6 +4,10 @@ import { vi } from "vitest";
 Object.defineProperty(globalThis, "browser", {
   value: {
     storage: {
+      onChanged: {
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      },
       local: {
         get: vi.fn().mockResolvedValue({}),
         set: vi.fn(() => Promise.resolve()),
@@ -23,3 +27,11 @@ Object.defineProperty(navigator, "clipboard", {
   writable: true,
   configurable: true,
 });
+
+if (typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}

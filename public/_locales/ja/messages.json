@@ -773,5 +773,160 @@
   },
   "userGuide": {
     "message": "ユーザーガイド"
+  },
+  "addSiteRule": {
+    "message": "+ サイトルールを追加"
+  },
+  "aliasNotePlaceholder": {
+    "message": "メモを追加（例：請求、登録）..."
+  },
+  "currentWebsiteLabel": {
+    "message": "現在のウェブサイト"
+  },
+  "deleteSiteRule": {
+    "message": "サイトルールを削除"
+  },
+  "editNote": {
+    "message": "メモを編集"
+  },
+  "editSiteRule": {
+    "message": "サイトルールを編集"
+  },
+  "fillOnPage": {
+    "message": "ページに入力"
+  },
+  "filled": {
+    "message": "入力完了"
+  },
+  "generateAndFill": {
+    "message": "生成して入力"
+  },
+  "importMerge": {
+    "message": "統合"
+  },
+  "importPreviewFullNote": {
+    "message": "既存のデータを維持して統合するか、置き換えるかを選択してください。"
+  },
+  "importPreviewLegacyNote": {
+    "message": "旧形式の設定ファイルを検出しました。設定とプリセットが復元されます。"
+  },
+  "importPreviewTitle": {
+    "message": "インポートプレビュー"
+  },
+  "importReplace": {
+    "message": "置き換え"
+  },
+  "keyboardShortcuts": {
+    "message": "キーボードショートカット"
+  },
+  "mainAccountLabel": {
+    "message": "メインアカウント:"
+  },
+  "noSiteRules": {
+    "message": "サイトルールはまだありません"
+  },
+  "noteForAlias": {
+    "message": "$ALIAS$ のメモ",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "プレビュー:"
+  },
+  "previousWebsiteAlias": {
+    "message": "このサイトで以前使用"
+  },
+  "removePreset": {
+    "message": "プリセットを削除"
+  },
+  "ruleActiveAccount": {
+    "message": "現在のアカウント"
+  },
+  "ruleModeNew": {
+    "message": "常に新規"
+  },
+  "ruleModeReuse": {
+    "message": "前回の再利用"
+  },
+  "ruleSitePlaceholder": {
+    "message": "サイト（例：github.com）"
+  },
+  "saveNote": {
+    "message": "メモを保存"
+  },
+  "saveRule": {
+    "message": "ルールを保存"
+  },
+  "saveSiteRule": {
+    "message": "サイトルールを保存"
+  },
+  "shortcutCloseModal": {
+    "message": "設定やモーダルを閉じる"
+  },
+  "shortcutContextAnywhere": {
+    "message": "どこでも"
+  },
+  "shortcutContextCustomTag": {
+    "message": "カスタムタグ入力欄"
+  },
+  "shortcutContextModal": {
+    "message": "設定またはQR画面"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "カスタムタグでエイリアス生成"
+  },
+  "shortcutOpenSettings": {
+    "message": "設定を開く"
+  },
+  "siteRuleForHost": {
+    "message": "$HOST$ のルール",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "月"
+  },
+  "timelineToday": {
+    "message": "今日"
+  },
+  "timelineWeek": {
+    "message": "週"
+  },
+  "toastCopiedNoField": {
+    "message": "$EMAIL$ をコピー（入力欄が見つかりません）",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "$EMAIL$ を入力しました",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "メモを保存しました"
+  },
+  "toastRuleDeleted": {
+    "message": "サイトルールを削除しました"
+  },
+  "toastRuleSaved": {
+    "message": "サイトルールを保存しました"
+  },
+  "websiteRules": {
+    "message": "サイト別エイリアスルール"
+  },
+  "websiteRulesDescription": {
+    "message": "ドメインごとに優先タグ・アカウント・再利用設定を指定します。"
   }
 }

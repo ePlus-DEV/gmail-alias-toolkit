@@ -773,5 +773,160 @@
   },
   "userGuide": {
     "message": "User guide"
+  },
+  "addSiteRule": {
+    "message": "+ Add Site Rule"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Add a note (e.g., billing, promo signup)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Detected active website"
+  },
+  "deleteSiteRule": {
+    "message": "Delete site rule"
+  },
+  "editNote": {
+    "message": "Edit note"
+  },
+  "editSiteRule": {
+    "message": "Edit site rule"
+  },
+  "fillOnPage": {
+    "message": "Fill on page"
+  },
+  "filled": {
+    "message": "Filled"
+  },
+  "generateAndFill": {
+    "message": "Generate & Fill"
+  },
+  "importMerge": {
+    "message": "Merge"
+  },
+  "importPreviewFullNote": {
+    "message": "Choose whether to merge this backup with existing data or replace it."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Legacy settings file detected. Settings and presets will be restored."
+  },
+  "importPreviewTitle": {
+    "message": "Import Preview"
+  },
+  "importReplace": {
+    "message": "Replace"
+  },
+  "keyboardShortcuts": {
+    "message": "Keyboard Shortcuts"
+  },
+  "mainAccountLabel": {
+    "message": "Main Account:"
+  },
+  "noSiteRules": {
+    "message": "No site rules yet"
+  },
+  "noteForAlias": {
+    "message": "Note for $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Preview:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Previously used on this site"
+  },
+  "removePreset": {
+    "message": "Remove preset"
+  },
+  "ruleActiveAccount": {
+    "message": "Active account"
+  },
+  "ruleModeNew": {
+    "message": "Always new"
+  },
+  "ruleModeReuse": {
+    "message": "Reuse previous"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Site (e.g., github.com)"
+  },
+  "saveNote": {
+    "message": "Save Note"
+  },
+  "saveRule": {
+    "message": "Save Rule"
+  },
+  "saveSiteRule": {
+    "message": "Save site rule"
+  },
+  "shortcutCloseModal": {
+    "message": "Close settings or modal"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Anywhere"
+  },
+  "shortcutContextCustomTag": {
+    "message": "In custom tag input"
+  },
+  "shortcutContextModal": {
+    "message": "In settings or QR modal"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Generate alias with custom tag"
+  },
+  "shortcutOpenSettings": {
+    "message": "Open settings"
+  },
+  "siteRuleForHost": {
+    "message": "Rule for $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Month"
+  },
+  "timelineToday": {
+    "message": "Today"
+  },
+  "timelineWeek": {
+    "message": "Week"
+  },
+  "toastCopiedNoField": {
+    "message": "Copied $EMAIL$ (no email field on page)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "Filled $EMAIL$",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Note saved"
+  },
+  "toastRuleDeleted": {
+    "message": "Site rule deleted"
+  },
+  "toastRuleSaved": {
+    "message": "Site rule saved"
+  },
+  "websiteRules": {
+    "message": "Website Alias Rules"
+  },
+  "websiteRulesDescription": {
+    "message": "Set a preferred tag, account, and reuse behavior for specific domains."
   }
 }
