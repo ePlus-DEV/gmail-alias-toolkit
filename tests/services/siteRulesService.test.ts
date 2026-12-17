@@ -111,5 +111,13 @@ describe("siteRulesService", () => {
     const remaining = await deleteWebsiteRule("shopee.vn");
     expect(remaining).toEqual([]);
     expect(await getWebsiteRules()).toEqual([]);
+
+    const formatRule = await saveWebsiteRule({
+      site: "booking.com",
+      tag: "travel",
+      mode: "new",
+      randomFormat: "words",
+    });
+    expect(formatRule?.randomFormat).toBe("words");
   });
 });

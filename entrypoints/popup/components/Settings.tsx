@@ -1,6 +1,6 @@
 // skipcq: JS-0415 - Settings sections keep related controls inline for readability in a constrained popup.
 import { useState, useEffect, useCallback, useRef } from "react";
-import { CircleHelp, Globe, Trash2 } from "lucide-react";
+import { CircleHelp, Globe, Lock, Trash2 } from "lucide-react";
 import Toggle from "./Toggle";
 import Button from "./Button";
 import Input from "./Input";
@@ -32,6 +32,7 @@ import {
   saveWebsiteRule,
   WEBSITE_RULES_KEY,
   type WebsiteRule,
+  type WebsiteRuleFormat,
   type WebsiteRuleMode,
 } from "src/services/siteRulesService";
 import {
@@ -45,6 +46,12 @@ import {
   type EmailAccount,
   type ParsedBackup,
 } from "src/services/backupService";
+import {
+  decryptBackupEnvelope,
+  encryptBackupPayload,
+  parseEncryptedBackupText,
+  type EncryptedBackupEnvelope,
+} from "src/services/encryptedBackupService";
 import {
   CHANGELOG,
   type ChangelogChange,
@@ -243,6 +250,7 @@ interface WebsiteRulesPanelProps {
     tag: string;
     accountEmail?: string;
     mode: WebsiteRuleMode;
+    randomFormat?: WebsiteRuleFormat;
   }) => Promise<void>;
   onDeleteRule: (site: string) => Promise<void>;
 }
@@ -252,6 +260,7 @@ interface WebsiteRuleFormProps {
   tagInput: string;
   accountEmail: string;
   mode: WebsiteRuleMode;
+  randomFormat: WebsiteRuleFormat;
   validSite: string | null;
   validTag: string;
   accounts: EmailAccount[];
@@ -259,6 +268,7 @@ interface WebsiteRuleFormProps {
   onTagChange: (value: string) => void;
   onAccountChange: (value: string) => void;
   onModeChange: (value: WebsiteRuleMode) => void;
+  onFormatChange: (value: WebsiteRuleFormat) => void;
   onSubmit: () => void;
 }
 
@@ -313,12 +323,41 @@ function WebsiteRuleModeSelect({
   );
 }
 
+/** Alias format selector used when a website rule always generates new aliases. */
+function WebsiteRuleFormatSelect({
+  randomFormat,
+  onFormatChange,
+}: {
+  randomFormat: WebsiteRuleFormat;
+  onFormatChange: (value: WebsiteRuleFormat) => void;
+}) {
+  return (
+    <Select
+      value={randomFormat}
+      onValueChange={(value) => onFormatChange(value as WebsiteRuleFormat)}
+    >
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="tag">{t("ruleFormatTagSuffix")}</SelectItem>
+        <SelectItem value="private-mail">{t("privateMailFormat")}</SelectItem>
+        <SelectItem value="words">{t("randomWordsFormat")}</SelectItem>
+        <SelectItem value="alphanumeric">
+          {t("randomCharactersFormat")}
+        </SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** Form controls for adding or updating a website alias rule. */
 function WebsiteRuleForm({
   siteInput,
   tagInput,
   accountEmail,
   mode,
+  randomFormat,
   validSite,
   validTag,
   accounts,
@@ -326,6 +365,7 @@ function WebsiteRuleForm({
   onTagChange,
   onAccountChange,
   onModeChange,
+  onFormatChange,
   onSubmit,
 }: WebsiteRuleFormProps) {
   return (
@@ -360,6 +400,13 @@ function WebsiteRuleForm({
         />
         <WebsiteRuleModeSelect mode={mode} onModeChange={onModeChange} />
       </div>
+
+      {mode === "new" && (
+        <WebsiteRuleFormatSelect
+          randomFormat={randomFormat}
+          onFormatChange={onFormatChange}
+        />
+      )}
 
       <Button
         variant="ghost"
@@ -424,6 +471,7 @@ function WebsiteRulesPanel({
   const [tagInput, setTagInput] = useState("");
   const [accountEmail, setAccountEmail] = useState("__active__");
   const [mode, setMode] = useState<WebsiteRuleMode>("reuse");
+  const [randomFormat, setRandomFormat] = useState<WebsiteRuleFormat>("tag");
 
   const validSite = extractRuleSiteKey(siteInput);
   const validTag = sanitizeTag(tagInput);
@@ -436,11 +484,13 @@ function WebsiteRulesPanel({
       tag: validTag,
       accountEmail: accountEmail === "__active__" ? undefined : accountEmail,
       mode,
+      ...(mode === "new" && randomFormat !== "tag" ? { randomFormat } : {}),
     });
     setSiteInput("");
     setTagInput("");
     setAccountEmail("__active__");
     setMode("reuse");
+    setRandomFormat("tag");
   };
 
   return (
@@ -454,6 +504,7 @@ function WebsiteRulesPanel({
         tagInput={tagInput}
         accountEmail={accountEmail}
         mode={mode}
+        randomFormat={randomFormat}
         validSite={validSite}
         validTag={validTag}
         accounts={accounts}
@@ -461,6 +512,7 @@ function WebsiteRulesPanel({
         onTagChange={setTagInput}
         onAccountChange={setAccountEmail}
         onModeChange={setMode}
+        onFormatChange={setRandomFormat}
         onSubmit={handleSubmit}
       />
 
@@ -834,6 +886,12 @@ export default function Settings({
     null,
   );
   const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null);
+  const [passphraseMode, setPassphraseMode] = useState<
+    "encrypt" | "decrypt" | null
+  >(null);
+  const [pendingEncryptedEnvelope, setPendingEncryptedEnvelope] =
+    useState<EncryptedBackupEnvelope | null>(null);
+  const [passphraseError, setPassphraseError] = useState<string | null>(null);
 
   /** Displays a temporary notification toast inside the settings modal. */
   const showToast = useCallback((msg: string) => {
@@ -979,6 +1037,11 @@ export default function Settings({
       if (confirmation) {
         e.stopPropagation();
         closeConfirmation(false);
+      } else if (passphraseMode) {
+        e.stopPropagation();
+        setPassphraseMode(null);
+        setPendingEncryptedEnvelope(null);
+        setPassphraseError(null);
       } else if (pendingBackup) {
         e.stopPropagation();
         setPendingBackup(null);
@@ -988,7 +1051,7 @@ export default function Settings({
     return () => {
       globalThis.removeEventListener("keydown", handleEsc, true);
     };
-  }, [closeConfirmation, confirmation, isOpen, pendingBackup]);
+  }, [closeConfirmation, confirmation, isOpen, passphraseMode, pendingBackup]);
 
   /** Persists settings to extension storage and updates local state. */
   const saveSettings = async (newSettings: AppSettings) => {
@@ -1043,7 +1106,14 @@ export default function Settings({
     showToast(t("toastSettingsExported"));
   };
 
-  /** Prompts for a JSON backup or legacy settings file and opens the import preview dialog. */
+  /** Opens the passphrase dialog to download an AES-GCM encrypted backup file. */
+  const handleOpenEncryptedExport = () => {
+    setPassphraseError(null);
+    setPendingEncryptedEnvelope(null);
+    setPassphraseMode("encrypt");
+  };
+
+  /** Prompts for a JSON or encrypted backup file and opens passphrase or preview dialog. */
   const handleImportSettings = () => {
     const input = document.createElement("input");
     input.type = "file";
@@ -1054,6 +1124,13 @@ export default function Settings({
 
       try {
         const text = await file.text();
+        const encrypted = parseEncryptedBackupText(text);
+        if (encrypted) {
+          setPendingEncryptedEnvelope(encrypted);
+          setPassphraseError(null);
+          setPassphraseMode("decrypt");
+          return;
+        }
         const parsed = parseBackupFile(text);
         setPendingBackup(parsed);
       } catch {
@@ -1061,6 +1138,45 @@ export default function Settings({
       }
     };
     input.click();
+  };
+
+  /** Encrypts the current backup or decrypts a staged encrypted backup with the entered passphrase. */
+  const handlePassphraseSubmit = async (passphrase: string) => {
+    setPassphraseError(null);
+    if (passphraseMode === "encrypt") {
+      try {
+        const backup = await exportFullBackup();
+        const envelope = await encryptBackupPayload(backup, passphrase);
+        const dataBlob = new Blob([JSON.stringify(envelope, null, 2)], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `gmail-alias-backup-encrypted-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        setPassphraseMode(null);
+        showToast(t("toastEncryptedExported"));
+      } catch {
+        setPassphraseError(t("passphraseActionFailed"));
+      }
+      return;
+    }
+
+    if (passphraseMode === "decrypt" && pendingEncryptedEnvelope) {
+      try {
+        const parsed = await decryptBackupEnvelope(
+          pendingEncryptedEnvelope,
+          passphrase,
+        );
+        setPassphraseMode(null);
+        setPendingEncryptedEnvelope(null);
+        setPendingBackup(parsed);
+      } catch {
+        setPassphraseError(t("incorrectPassphraseError"));
+      }
+    }
   };
 
   /** Applies the staged backup import in merge or replace mode. */
@@ -1771,6 +1887,23 @@ export default function Settings({
                           </Tooltip>
                         </div>
                         <Tooltip
+                          content={t("exportEncrypted")}
+                          side="top"
+                          wrapperClassName="w-full"
+                        >
+                          <Button
+                            onClick={handleOpenEncryptedExport}
+                            variant="secondary"
+                            size="sm"
+                            fullWidth
+                            className="gap-1.5 border-border bg-background text-foreground shadow-sm hover:bg-muted/70"
+                            aria-label={t("exportEncrypted")}
+                          >
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            {t("exportEncrypted")}
+                          </Button>
+                        </Tooltip>
+                        <Tooltip
                           content={t("resetSettings")}
                           side="bottom"
                           wrapperClassName="w-full"
@@ -2005,6 +2138,19 @@ export default function Settings({
         </div>
       )}
 
+      {passphraseMode && (
+        <PassphraseDialog
+          mode={passphraseMode}
+          error={passphraseError}
+          onCancel={() => {
+            setPassphraseMode(null);
+            setPendingEncryptedEnvelope(null);
+            setPassphraseError(null);
+          }}
+          onSubmit={handlePassphraseSubmit}
+        />
+      )}
+
       {pendingBackup && (
         <ImportPreviewDialog
           backup={pendingBackup}
@@ -2025,6 +2171,115 @@ export default function Settings({
           onConfirm={() => closeConfirmation(true)}
         />
       )}
+    </div>
+  );
+}
+
+/** Prompts for a passphrase to encrypt an exported backup or unlock an encrypted import. */
+function PassphraseDialog({
+  mode,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  mode: "encrypt" | "decrypt";
+  error: string | null;
+  onCancel: () => void;
+  onSubmit: (passphrase: string) => Promise<void>;
+}) {
+  const [passphrase, setPassphrase] = useState("");
+  const [confirmPassphrase, setConfirmPassphrase] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Validates the passphrase inputs and invokes the parent encryption/decryption handler. */
+  const handleConfirm = async () => {
+    setLocalError(null);
+    if (!passphrase) {
+      setLocalError(t("passphraseRequiredError"));
+      return;
+    }
+    if (mode === "encrypt" && passphrase !== confirmPassphrase) {
+      setLocalError(t("passphraseMismatchError"));
+      return;
+    }
+    setBusy(true);
+    try {
+      await onSubmit(passphrase);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const displayError = localError || error;
+
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black bg-opacity-40 p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl">
+        <h3 className="text-sm font-bold text-foreground">
+          {mode === "encrypt"
+            ? t("encryptBackupTitle")
+            : t("decryptBackupTitle")}
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {mode === "encrypt"
+            ? t("encryptBackupDescription")
+            : t("decryptBackupDescription")}
+        </p>
+
+        <div className="mt-3 space-y-2">
+          <Input
+            type="password"
+            value={passphrase}
+            onChange={(value) => {
+              setPassphrase(value);
+              setLocalError(null);
+            }}
+            placeholder={t("passphrasePlaceholder")}
+            className="w-full"
+          />
+          {mode === "encrypt" && (
+            <Input
+              type="password"
+              value={confirmPassphrase}
+              onChange={(value) => {
+                setConfirmPassphrase(value);
+                setLocalError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleConfirm();
+                }
+              }}
+              placeholder={t("confirmPassphrasePlaceholder")}
+              className="w-full"
+            />
+          )}
+          {displayError && (
+            <p className="text-xs text-destructive">{displayError}</p>
+          )}
+        </div>
+
+        <div className="mt-4 flex justify-end gap-2">
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={onCancel}
+            className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            type="button"
+            disabled={busy}
+            onClick={handleConfirm}
+            className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
+          >
+            {mode === "encrypt" ? t("exportEncrypted") : t("unlockBackup")}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

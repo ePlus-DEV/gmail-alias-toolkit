@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Belirli alan adları için tercih edilen etiket, hesap ve yeniden kullanım ayarlayın."
+  },
+  "commandGenerateAndFill": {
+    "message": "Mevcut web sitesi için takma ad oluştur ve doldur"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Site takma adını oluştur ve doldur"
+  },
+  "shortcutContextWebpage": {
+    "message": "Herhangi bir web sayfası e-posta alanında"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Kural etiketi soneki"
+  },
+  "suggestRulePrompt": {
+    "message": "$HOST$ için kural olarak +$TAG$ kaydedilsin mi?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Etkin"
+  },
+  "statusArchived": {
+    "message": "Arşivlendi"
+  },
+  "statusBurned": {
+    "message": "Devre dışı"
+  },
+  "allStatuses": {
+    "message": "Tüm durumlar"
+  },
+  "copyGmailFilter": {
+    "message": "Gmail filtresini kopyala"
+  },
+  "toastStatusUpdated": {
+    "message": "Takma ad durumu güncellendi"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Gmail filtresi kopyalandı"
+  },
+  "websitesTab": {
+    "message": "Siteler"
+  },
+  "noSiteStatsYet": {
+    "message": "Henüz site kullanımı kaydedilmedi"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ takma ad devre dışı olarak işaretlendi",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Şifreli Dışa Aktar"
+  },
+  "toastEncryptedExported": {
+    "message": "Şifreli yedek dışa aktarıldı"
+  },
+  "passphraseActionFailed": {
+    "message": "Yedek şifrelenemedi"
+  },
+  "incorrectPassphraseError": {
+    "message": "Hatalı parola veya bozuk yedek"
+  },
+  "passphraseRequiredError": {
+    "message": "Lütfen bir parola girin"
+  },
+  "passphraseMismatchError": {
+    "message": "Parolalar eşleşmiyor"
+  },
+  "encryptBackupTitle": {
+    "message": "Yedeği Şifrele"
+  },
+  "decryptBackupTitle": {
+    "message": "Şifreli Yedeğin Kilidini Aç"
+  },
+  "encryptBackupDescription": {
+    "message": "Yerel olarak AES-256-GCM ile korunur. Geri yüklemek için bu parolayı unutmayın."
+  },
+  "decryptBackupDescription": {
+    "message": "Bu şifreli yedeği dışa aktarırken kullandığınız parolayı girin."
+  },
+  "passphrasePlaceholder": {
+    "message": "Parola"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Parolayı onayla"
+  },
+  "unlockBackup": {
+    "message": "Kilidi Aç"
   }
 }

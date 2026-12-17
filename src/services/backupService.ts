@@ -558,6 +558,32 @@ export async function exportFullBackup(): Promise<FullBackupPayload> {
   };
 }
 
+/** Merges two history entries for the same email, keeping the latest metadata and highest usage count. */
+function mergeStoredAliasPair(
+  prev: StoredAliasEntry,
+  item: StoredAliasEntry,
+): StoredAliasEntry {
+  const newer = item.timestamp >= prev.timestamp ? item : prev;
+  const older = item.timestamp >= prev.timestamp ? prev : item;
+  const merged: StoredAliasEntry = {
+    email: item.email,
+    timestamp: newer.timestamp,
+    lastUsedAt: Math.max(
+      newer.lastUsedAt ?? newer.timestamp,
+      older.lastUsedAt ?? older.timestamp,
+    ),
+  };
+  const website = newer.website || older.website;
+  const note = newer.note || older.note;
+  const status = newer.status ?? older.status;
+  const useCount = Math.max(newer.useCount ?? 1, older.useCount ?? 1);
+  if (website) merged.website = website;
+  if (note) merged.note = note;
+  if (status) merged.status = status;
+  if (useCount > 1) merged.useCount = useCount;
+  return merged;
+}
+
 /** Merges two history lists by email, keeping the latest timestamp and non-empty metadata. */
 function mergeHistoryLists(
   existing: StoredAliasEntry[],
@@ -567,20 +593,10 @@ function mergeHistoryLists(
   const byEmail = new Map<string, StoredAliasEntry>();
   for (const item of [...existing, ...incoming]) {
     const prev = byEmail.get(item.email);
-    if (!prev) {
-      byEmail.set(item.email, item);
-      continue;
-    }
-    const newer = item.timestamp >= prev.timestamp ? item : prev;
-    const older = item.timestamp >= prev.timestamp ? prev : item;
-    byEmail.set(item.email, {
-      email: item.email,
-      timestamp: newer.timestamp,
-      ...(newer.website || older.website
-        ? { website: newer.website || older.website }
-        : {}),
-      ...(newer.note || older.note ? { note: newer.note || older.note } : {}),
-    });
+    byEmail.set(
+      item.email,
+      prev ? mergeStoredAliasPair(prev, item) : item,
+    );
   }
   return Array.from(byEmail.values())
     .sort((a, b) => b.timestamp - a.timestamp)

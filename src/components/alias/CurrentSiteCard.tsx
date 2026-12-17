@@ -16,15 +16,23 @@ import { normalizeHostname } from "src/utils/hostnameNormalizer";
 import {
   extractRuleSiteKey,
   type WebsiteRule,
+  type WebsiteRuleFormat,
   type WebsiteRuleMode,
 } from "src/services/siteRulesService";
-import { generateAlias, sanitizeTag } from "../../../entrypoints/popup/utils";
+import {
+  generateAlias,
+  generateRandomString,
+  sanitizeTag,
+  type StoredAliasEntry,
+} from "../../../entrypoints/popup/utils";
 import { t } from "../../../lib/i18n";
 
 export interface CurrentSiteCardProps {
   activeUrl: string | null;
   activeEmail: string;
   previousAlias: string | null;
+  siteHistoryAliases?: StoredAliasEntry[];
+  suggestedRuleTag?: string | null;
   activeRule: WebsiteRule | null;
   customPresets: Array<{ id: string; label: string; tag: string }>;
   onCopyAlias: (alias: string, website?: string) => Promise<void>;
@@ -33,6 +41,7 @@ export interface CurrentSiteCardProps {
     site: string;
     tag: string;
     mode: WebsiteRuleMode;
+    randomFormat?: WebsiteRuleFormat;
   }) => Promise<WebsiteRule | null>;
   onDeleteRule: (site: string) => Promise<void>;
 }
@@ -205,14 +214,103 @@ function PreviousWebsiteAliasBanner({
   );
 }
 
+/** Lists additional aliases previously used on this site alongside notes or statuses. */
+function ExtraSiteAliasList({
+  aliases,
+  normalizedKeyword,
+  onCopyAlias,
+  onFillAlias,
+}: {
+  aliases: StoredAliasEntry[];
+  normalizedKeyword: string;
+  onCopyAlias: (alias: string, website?: string) => Promise<void>;
+  onFillAlias: (alias: string, website?: string) => Promise<boolean>;
+}) {
+  if (aliases.length === 0) return null;
+
+  return (
+    <div className="space-y-1">
+      {aliases.map((entry) => (
+        <div
+          key={entry.email}
+          className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/35 px-2.5 py-1 text-xs"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-mono text-[11px] text-foreground">
+              {entry.email}
+            </div>
+            {(entry.note || (entry.status && entry.status !== "active")) && (
+              <div className="truncate text-[10px] text-muted-foreground">
+                {[
+                  entry.note,
+                  entry.status && entry.status !== "active"
+                    ? entry.status
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <SiteIconAction
+              label={t("copy")}
+              onClick={() => onCopyAlias(entry.email, normalizedKeyword)}
+              className="h-6 w-6 rounded text-muted-foreground hover:bg-background hover:text-primary"
+            >
+              <Copy className="h-3 w-3" />
+            </SiteIconAction>
+            <SiteIconAction
+              label={t("fillOnPage")}
+              onClick={() => onFillAlias(entry.email, normalizedKeyword)}
+              className="h-6 w-6 rounded text-muted-foreground hover:bg-background hover:text-primary"
+            >
+              <Send className="h-3 w-3" />
+            </SiteIconAction>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Suggests saving a repeatedly used tag as a default rule for the active site. */
+function RuleSuggestionBanner({
+  siteHost,
+  suggestedTag,
+  onAccept,
+}: {
+  siteHost: string;
+  suggestedTag: string;
+  onAccept: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-2.5 py-1.5 text-[11px]">
+      <span className="min-w-0 flex-1 truncate text-foreground">
+        {t("suggestRulePrompt", [suggestedTag, siteHost])}
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onAccept}
+        className="h-6 shrink-0 rounded-lg bg-primary/15 px-2 text-[11px] font-semibold text-primary hover:bg-primary/25"
+      >
+        {t("saveRule")}
+      </Button>
+    </div>
+  );
+}
+
 interface SiteRuleEditorProps {
   siteHost: string;
   activeRule: WebsiteRule | null;
   ruleTag: string;
   ruleMode: WebsiteRuleMode;
+  ruleFormat: WebsiteRuleFormat;
   customPresets: Array<{ id: string; label: string; tag: string }>;
   onRuleTagChange: (tag: string) => void;
   onRuleModeChange: (mode: WebsiteRuleMode) => void;
+  onRuleFormatChange: (format: WebsiteRuleFormat) => void;
   onDeleteRule: () => Promise<void>;
   onCancel: () => void;
   onSave: () => void;
@@ -224,9 +322,11 @@ function SiteRuleEditor({
   activeRule,
   ruleTag,
   ruleMode,
+  ruleFormat,
   customPresets,
   onRuleTagChange,
   onRuleModeChange,
+  onRuleFormatChange,
   onDeleteRule,
   onCancel,
   onSave,
@@ -302,6 +402,32 @@ function SiteRuleEditor({
         </button>
       </div>
 
+      {ruleMode === "new" && (
+        <div className="flex flex-wrap gap-1">
+          {(
+            [
+              { value: "tag", label: t("ruleFormatTagSuffix") },
+              { value: "private-mail", label: t("privateMailFormat") },
+              { value: "words", label: t("randomWordsFormat") },
+              { value: "alphanumeric", label: t("randomCharactersFormat") },
+            ] as const
+          ).map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onRuleFormatChange(option.value)}
+              className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                ruleFormat === option.value
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex justify-end gap-1.5">
         <Button
           variant="ghost"
@@ -324,11 +450,33 @@ function SiteRuleEditor({
   );
 }
 
+/** Resolves the quick-fill alias for a website based on rule mode, format, and previous alias. */
+function resolveQuickSiteAlias(
+  activeEmail: string,
+  normalizedKeyword: string,
+  previousAlias: string | null,
+  activeRule: WebsiteRule | null,
+): string | null {
+  if (activeRule?.mode === "reuse" && previousAlias) {
+    return previousAlias;
+  }
+  const useRandomFormat =
+    activeRule?.mode === "new" &&
+    activeRule.randomFormat &&
+    activeRule.randomFormat !== "tag";
+  const tag = useRandomFormat
+    ? generateRandomString(activeRule.randomFormat as Exclude<WebsiteRuleFormat, "tag">)
+    : activeRule?.tag || normalizedKeyword;
+  return generateAlias(activeEmail, tag);
+}
+
 /** Displays current website context with one-click alias autofill and site-rule controls. */
 export default function CurrentSiteCard({
   activeUrl,
   activeEmail,
   previousAlias,
+  siteHistoryAliases = [],
+  suggestedRuleTag = null,
   activeRule,
   customPresets,
   onCopyAlias,
@@ -339,6 +487,7 @@ export default function CurrentSiteCard({
   const [isRuleEditorOpen, setIsRuleEditorOpen] = useState(false);
   const [ruleTag, setRuleTag] = useState("");
   const [ruleMode, setRuleMode] = useState<WebsiteRuleMode>("reuse");
+  const [ruleFormat, setRuleFormat] = useState<WebsiteRuleFormat>("tag");
   const [filledFeedback, setFilledFeedback] = useState(false);
 
   const normalizedKeyword = activeUrl ? normalizeHostname(activeUrl) : null;
@@ -347,17 +496,22 @@ export default function CurrentSiteCard({
   useEffect(() => {
     setRuleTag(activeRule?.tag || normalizedKeyword || "");
     setRuleMode(activeRule?.mode || "reuse");
+    setRuleFormat(activeRule?.randomFormat || "tag");
   }, [activeRule, normalizedKeyword]);
 
   if (!activeUrl || !normalizedKeyword || !siteHost) {
     return null;
   }
 
-  const effectiveTag = activeRule?.tag || normalizedKeyword;
-  const quickAlias =
-    activeRule?.mode === "reuse" && previousAlias
-      ? previousAlias
-      : generateAlias(activeEmail, effectiveTag);
+  const quickAlias = resolveQuickSiteAlias(
+    activeEmail,
+    normalizedKeyword,
+    previousAlias,
+    activeRule,
+  );
+  const extraSiteAliases = siteHistoryAliases
+    .filter((entry) => entry.email !== previousAlias)
+    .slice(0, 2);
 
   /** Generates or reuses the site alias, copies it, and attempts to autofill the page. */
   const handleQuickFill = async () => {
@@ -377,6 +531,9 @@ export default function CurrentSiteCard({
       site: siteHost,
       tag: cleaned,
       mode: ruleMode,
+      ...(ruleMode === "new" && ruleFormat !== "tag"
+        ? { randomFormat: ruleFormat }
+        : {}),
     });
     setIsRuleEditorOpen(false);
   };
@@ -402,15 +559,38 @@ export default function CurrentSiteCard({
         />
       )}
 
+      <ExtraSiteAliasList
+        aliases={extraSiteAliases}
+        normalizedKeyword={normalizedKeyword}
+        onCopyAlias={onCopyAlias}
+        onFillAlias={onFillAlias}
+      />
+
+      {!activeRule && suggestedRuleTag && !isRuleEditorOpen && (
+        <RuleSuggestionBanner
+          siteHost={siteHost}
+          suggestedTag={suggestedRuleTag}
+          onAccept={() =>
+            onSaveRule({
+              site: siteHost,
+              tag: suggestedRuleTag,
+              mode: "reuse",
+            })
+          }
+        />
+      )}
+
       {isRuleEditorOpen && (
         <SiteRuleEditor
           siteHost={siteHost}
           activeRule={activeRule}
           ruleTag={ruleTag}
           ruleMode={ruleMode}
+          ruleFormat={ruleFormat}
           customPresets={customPresets}
           onRuleTagChange={setRuleTag}
           onRuleModeChange={setRuleMode}
+          onRuleFormatChange={setRuleFormat}
           onDeleteRule={async () => {
             if (!activeRule) return;
             await onDeleteRule(activeRule.site);

@@ -32,6 +32,15 @@ export default defineConfig({
       action: {
         default_title: "__MSG_extensionName__",
       },
+      commands: {
+        "generate-and-fill": {
+          suggested_key: {
+            default: "Alt+Shift+G",
+            mac: "Alt+Shift+G",
+          },
+          description: "__MSG_commandGenerateAndFill__",
+        },
+      },
       permissions: ["storage", "clipboardWrite", "contextMenus"],
       host_permissions:
         mode === "development" ? developmentMatches : ALL_URLS,

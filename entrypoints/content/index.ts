@@ -20,6 +20,14 @@ import {
   generateQuickTricks,
 } from "src/utils/inlineAliasHelpers";
 import {
+  getAliasesForWebsite,
+} from "src/services/aliasHistoryService";
+import {
+  findOpenShadowRoots,
+  isElementVisibleForHelper,
+  querySelectorAllDeep,
+} from "src/utils/inlineDomHelpers";
+import {
   generateRandomAliases,
   filterAliases,
   getAliasTags,
@@ -28,6 +36,7 @@ import {
   resolveActiveAccountEmail,
   validateEmail,
   type RandomFormat,
+  type StoredAliasEntry,
 } from "../popup/utils";
 import "./email-helper.css";
 
@@ -100,12 +109,12 @@ function closeAllInlinePopups() {
   });
 }
 
-/** Removes all inline helper icons and popups from the page. */
+/** Removes all inline helper icons and popups from the page, including open Shadow DOMs. */
 function removeInlineHelpers() {
   closeAllInlinePopups();
-  document
-    .querySelectorAll<EmailInputElement>("input")
-    .forEach((input) => input.__gmailAliasCleanup?.());
+  querySelectorAllDeep<EmailInputElement>(document, "input").forEach((input) =>
+    input.__gmailAliasCleanup?.(),
+  );
   document
     .querySelectorAll(".gmail-alias-popup, .gmail-alias-input-icon-container")
     .forEach((element) => element.remove());
@@ -132,6 +141,7 @@ async function disableInlineForCurrentSite() {
 interface SuggestionData {
   activeEmail: string;
   previousAlias: string | null;
+  siteAliases: StoredAliasEntry[];
   suggestions: string[];
   website: string;
 }
@@ -141,7 +151,7 @@ interface StoredAccountData {
   base_email?: string;
 }
 
-/** Fetch suggestion data for current page while respecting saved site rules. */
+/** Fetch suggestion data for current page while respecting saved site rules and history. */
 async function fetchSuggestions(): Promise<SuggestionData | null> {
   const pageUrl = currentPageUrl();
   const normalized = normalizeHostname(pageUrl);
@@ -164,19 +174,43 @@ async function fetchSuggestions(): Promise<SuggestionData | null> {
       ? rule.accountEmail
       : email;
 
-  const [previousResult, suggestionsResult] = await Promise.allSettled([
-    getPreviousAliasForWebsite(effectiveEmail, pageUrl),
-    generateSuggestionsForWebsite(effectiveEmail, pageUrl),
-  ]);
+  const [previousResult, suggestionsResult, historyResult] =
+    await Promise.allSettled([
+      getPreviousAliasForWebsite(effectiveEmail, pageUrl),
+      generateSuggestionsForWebsite(effectiveEmail, pageUrl),
+      loadInlineAccountHistory(effectiveEmail),
+    ]);
+
+  const previousAlias =
+    previousResult.status === "fulfilled"
+      ? previousResult.value?.alias || null
+      : null;
+  const accountHistory =
+    historyResult.status === "fulfilled" ? historyResult.value.history : [];
+  const siteAliases = getAliasesForWebsite(accountHistory, pageUrl).slice(0, 3);
+  const orderedSiteAliases = [...siteAliases];
+  if (
+    previousAlias &&
+    !orderedSiteAliases.some((entry) => entry.email === previousAlias)
+  ) {
+    orderedSiteAliases.unshift({ email: previousAlias, timestamp: Date.now() });
+  }
+
+  const burnedSet = new Set(
+    orderedSiteAliases
+      .filter((entry) => entry.status === "burned")
+      .map((entry) => entry.email),
+  );
+  const suggestions =
+    suggestionsResult.status === "fulfilled"
+      ? suggestionsResult.value.filter((alias) => !burnedSet.has(alias))
+      : [];
 
   return {
     activeEmail: effectiveEmail,
-    previousAlias:
-      previousResult.status === "fulfilled"
-        ? previousResult.value?.alias || null
-        : null,
-    suggestions:
-      suggestionsResult.status === "fulfilled" ? suggestionsResult.value : [],
+    previousAlias,
+    siteAliases: orderedSiteAliases.slice(0, 3),
+    suggestions,
     website: normalized,
   };
 }
@@ -292,9 +326,7 @@ function createPopup(
   `;
 
   const safeWebsite = escapeHtml(data.website);
-  const safePreviousAlias = data.previousAlias
-    ? escapeHtml(data.previousAlias)
-    : "";
+  const siteAliasSet = new Set(data.siteAliases.map((entry) => entry.email));
   const labels = {
     close: escapeHtml(t("close")),
     mainAccount: escapeHtml(t("mainAccountLabel")),
@@ -329,6 +361,32 @@ function createPopup(
     userGuide: escapeHtml(t("userGuide")),
     reportReview: escapeHtml(t("reportReview")),
   };
+  const previousSiteMarkup =
+    data.siteAliases.length > 0
+      ? `
+          <div class="gmail-alias-prev-section" style="margin-bottom: 12px;">
+            <div class="gmail-alias-prev-label" style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; letter-spacing: 0.5px;">${labels.previous}:</div>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              ${data.siteAliases
+                .map((entry) => {
+                  const safeAlias = escapeHtml(entry.email);
+                  const safeNote = entry.note ? escapeHtml(entry.note) : "";
+                  const statusLabel =
+                    entry.status && entry.status !== "active"
+                      ? `<span class="gmail-alias-status-pill">${escapeHtml(entry.status)}</span>`
+                      : "";
+                  const metaLine =
+                    safeNote || statusLabel
+                      ? `<div class="gmail-alias-prev-meta">${safeNote}${statusLabel}</div>`
+                      : "";
+                  return `<button type="button" class="gmail-alias-prev-alias" data-alias="${safeAlias}" style="display: block; width: 100%; padding: 8px 12px; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; font-family: 'Monaco', 'Courier New', monospace; font-size: 12px; color: #92400e; cursor: pointer; text-align: left; transition: all 0.2s ease;"><div>${safeAlias}</div>${metaLine}</button>`;
+                })
+                .join("")}
+            </div>
+          </div>
+          <div class="gmail-alias-separator" style="height: 1px; background: #e5e7eb; margin: 12px 0;"></div>
+        `
+      : "";
 
   popup.innerHTML = `
     <div class="gmail-alias-popup-header" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #e5e7eb; background: #f9fafb; border-radius: 8px 8px 0 0;">
@@ -364,24 +422,12 @@ function createPopup(
             ${escapeHtml(data.activeEmail)}
           </button>
         </div>
-        ${
-          data.previousAlias
-            ? `
-          <div class="gmail-alias-prev-section" style="margin-bottom: 12px;">
-            <div class="gmail-alias-prev-label" style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9ca3af; margin-bottom: 8px; letter-spacing: 0.5px;">${labels.previous}:</div>
-            <button type="button" class="gmail-alias-prev-alias" data-alias="${safePreviousAlias}" style="display: block; width: 100%; padding: 8px 12px; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 6px; font-family: 'Monaco', 'Courier New', monospace; font-size: 12px; color: #92400e; cursor: pointer; text-align: left; transition: all 0.2s ease;">
-              ${safePreviousAlias}
-            </button>
-          </div>
-          <div class="gmail-alias-separator" style="height: 1px; background: #e5e7eb; margin: 12px 0;"></div>
-        `
-            : ""
-        }
+        ${previousSiteMarkup}
         <div class="gmail-alias-suggestions" style="display: flex; flex-direction: column; gap: 8px;">
           <div class="gmail-alias-suggestions-label" style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #9ca3af; letter-spacing: 0.5px;">${labels.suggestions}:</div>
           <div class="gmail-alias-suggestions-list" style="display: flex; flex-direction: column; gap: 6px;">
             ${data.suggestions
-              .filter((alias) => alias !== data.previousAlias)
+              .filter((alias) => !siteAliasSet.has(alias))
               .map((alias) => {
                 const safeAlias = escapeHtml(alias);
                 return `
@@ -1582,14 +1628,11 @@ function renderQuickAliasList(
 
 /** Returns whether an email input is visible, enabled, and large enough for an inline helper. */
 function isEligibleEmailInput(input: HTMLInputElement): boolean {
-  if (!input.isConnected || input.disabled || input.readOnly) return false;
-  const style = window.getComputedStyle(input);
-  if (style.display === "none" || style.visibility === "hidden") return false;
-  const isVisible = input.offsetParent !== null || style.position === "fixed";
-  return isVisible && input.offsetWidth > 50;
+  if (input.disabled || input.readOnly) return false;
+  return isElementVisibleForHelper(input);
 }
 
-/** Detect email inputs on page. */
+/** Detect email inputs on page, including inside open Shadow DOM trees. */
 function detectEmailInputs() {
   if (inlineDisabledForCurrentSite) {
     removeInlineHelpers();
@@ -1597,14 +1640,16 @@ function detectEmailInputs() {
   }
 
   // Clean up helpers for inputs that became hidden, disabled, or read-only
-  document.querySelectorAll<EmailInputElement>("input").forEach((input) => {
+  querySelectorAllDeep<EmailInputElement>(document, "input").forEach((input) => {
     if (input.__gmailAliasIcon && !isEligibleEmailInput(input)) {
       input.__gmailAliasCleanup?.();
     }
   });
 
-  const emailInputs =
-    document.querySelectorAll<EmailInputElement>(EMAIL_INPUT_SELECTOR);
+  const emailInputs = querySelectorAllDeep<EmailInputElement>(
+    document,
+    EMAIL_INPUT_SELECTOR,
+  );
 
   emailInputs.forEach((input) => {
     if (isEligibleEmailInput(input)) {
@@ -1632,23 +1677,20 @@ function resolveFillTarget(): HTMLElement | null {
     return lastContextMenuTarget;
   }
 
-  const detectedInputs = Array.from(
-    document.querySelectorAll<EmailInputElement>(EMAIL_INPUT_SELECTOR),
+  const detectedInputs = querySelectorAllDeep<EmailInputElement>(
+    document,
+    EMAIL_INPUT_SELECTOR,
   );
   return detectedInputs.find((input) => isEligibleEmailInput(input)) || null;
 }
 
-/** Watch for dynamically added or updated inputs. */
+/** Watch for dynamically added or updated inputs across light DOM and open Shadow DOM. */
 function observeDOM(): MutationObserver | null {
   if (!document.body) return null;
 
+  const observedShadowRoots = new WeakSet<ShadowRoot>();
   let debounceTimer: ReturnType<typeof setTimeout>;
-  const observer = new MutationObserver(() => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(detectEmailInputs, 100);
-  });
-
-  observer.observe(document.body, {
+  const observerConfig: MutationObserverInit = {
     childList: true,
     subtree: true,
     attributes: true,
@@ -1663,7 +1705,28 @@ function observeDOM(): MutationObserver | null {
       "disabled",
       "readonly",
     ],
-  });
+  };
+
+  /** Schedules helper detection and attaches observers to any newly mounted open ShadowRoots. */
+  function scheduleDetection() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      for (const shadowRoot of findOpenShadowRoots(document)) {
+        if (!observedShadowRoots.has(shadowRoot)) {
+          observedShadowRoots.add(shadowRoot);
+          observer.observe(shadowRoot, observerConfig);
+        }
+      }
+      detectEmailInputs();
+    }, 100);
+  }
+
+  const observer = new MutationObserver(scheduleDetection);
+  observer.observe(document.body, observerConfig);
+  for (const shadowRoot of findOpenShadowRoots(document)) {
+    observedShadowRoots.add(shadowRoot);
+    observer.observe(shadowRoot, observerConfig);
+  }
 
   return observer;
 }
@@ -1729,6 +1792,10 @@ export default defineContentScript({
       setTimeout(() => {
         target.style.backgroundColor = originalBg;
       }, 500);
+
+      if (message.copyToClipboard) {
+        navigator.clipboard?.writeText?.(message.email)?.catch(() => undefined);
+      }
 
       sendResponse({ filled: true });
       return false;

@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Bevorzugten Tag, Konto und Wiederverwendung pro Domain festlegen."
+  },
+  "commandGenerateAndFill": {
+    "message": "Alias für aktuelle Website generieren und einfügen"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Website-Alias generieren & einfügen"
+  },
+  "shortcutContextWebpage": {
+    "message": "In jedem E-Mail-Feld einer Website"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Regel-Tag-Suffix"
+  },
+  "suggestRulePrompt": {
+    "message": "+$TAG$ als Regel für $HOST$ speichern?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Aktiv"
+  },
+  "statusArchived": {
+    "message": "Archiviert"
+  },
+  "statusBurned": {
+    "message": "Verbrannt"
+  },
+  "allStatuses": {
+    "message": "Alle Status"
+  },
+  "copyGmailFilter": {
+    "message": "Gmail-Filter kopieren"
+  },
+  "toastStatusUpdated": {
+    "message": "Alias-Status aktualisiert"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Gmail-Filterabfrage kopiert"
+  },
+  "websitesTab": {
+    "message": "Websites"
+  },
+  "noSiteStatsYet": {
+    "message": "Noch keine Website-Nutzung erfasst"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ Alias(se) als verbrannt markiert",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Verschlüsselt exportieren"
+  },
+  "toastEncryptedExported": {
+    "message": "Verschlüsseltes Backup exportiert"
+  },
+  "passphraseActionFailed": {
+    "message": "Backup konnte nicht verschlüsselt werden"
+  },
+  "incorrectPassphraseError": {
+    "message": "Falsche Passphrase oder beschädigtes Backup"
+  },
+  "passphraseRequiredError": {
+    "message": "Bitte Passphrase eingeben"
+  },
+  "passphraseMismatchError": {
+    "message": "Passphrasen stimmen nicht überein"
+  },
+  "encryptBackupTitle": {
+    "message": "Backup verschlüsseln"
+  },
+  "decryptBackupTitle": {
+    "message": "Verschlüsseltes Backup entsperren"
+  },
+  "encryptBackupDescription": {
+    "message": "Lokal mit AES-256-GCM geschützt. Passphrase für die Wiederherstellung merken."
+  },
+  "decryptBackupDescription": {
+    "message": "Geben Sie die Passphrase dieses verschlüsselten Backups ein."
+  },
+  "passphrasePlaceholder": {
+    "message": "Passphrase"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Passphrase bestätigen"
+  },
+  "unlockBackup": {
+    "message": "Entsperren"
   }
 }

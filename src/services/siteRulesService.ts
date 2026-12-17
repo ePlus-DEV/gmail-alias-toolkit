@@ -1,16 +1,30 @@
 import { normalizeHostname } from "../utils/hostnameNormalizer";
 import { normalizeSiteHostname } from "../utils/inlineSiteSettings";
-import { sanitizeTag, validateEmail } from "../../entrypoints/popup/utils";
+import {
+  sanitizeTag,
+  validateEmail,
+  type RandomFormat,
+} from "../../entrypoints/popup/utils";
 
 export const WEBSITE_RULES_KEY = "website_rules";
 
 export type WebsiteRuleMode = "reuse" | "new";
+export type WebsiteRuleFormat = "tag" | RandomFormat;
+
+const VALID_RULE_FORMATS = new Set<WebsiteRuleFormat>([
+  "tag",
+  "private-mail",
+  "alphanumeric",
+  "words",
+  "timestamp",
+]);
 
 export interface WebsiteRule {
   site: string;
   tag: string;
   accountEmail?: string;
   mode?: WebsiteRuleMode;
+  randomFormat?: WebsiteRuleFormat;
   updatedAt: number;
 }
 
@@ -47,49 +61,56 @@ export function extractRuleSiteKey(urlOrHostname: string): string | null {
   return normalizeHostname(trimmed);
 }
 
+/** Resolves an optional finite timestamp, defaulting to the current epoch time. */
+function readValidTimestamp(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : Date.now();
+}
+
+/** Resolves an optional non-default random format for website rules. */
+function readRuleRandomFormat(value: unknown): WebsiteRuleFormat | undefined {
+  const fmt = value as WebsiteRuleFormat;
+  return VALID_RULE_FORMATS.has(fmt) && fmt !== "tag" ? fmt : undefined;
+}
+
+/** Sanitizes one arbitrary website rule entry from storage or backup import. */
+function sanitizeWebsiteRuleItem(item: unknown): WebsiteRule | null {
+  if (!item || typeof item !== "object") return null;
+  const candidate = item as Record<string, unknown>;
+  const site =
+    typeof candidate.site === "string"
+      ? extractRuleSiteKey(candidate.site)
+      : null;
+  const tag =
+    typeof candidate.tag === "string" ? sanitizeTag(candidate.tag) : "";
+  if (!site || !tag) return null;
+
+  const accountEmail =
+    typeof candidate.accountEmail === "string" &&
+    validateEmail(candidate.accountEmail).isValid
+      ? candidate.accountEmail.trim()
+      : undefined;
+  const randomFormat = readRuleRandomFormat(candidate.randomFormat);
+  const rule: WebsiteRule = {
+    site,
+    tag,
+    mode: candidate.mode === "new" ? "new" : "reuse",
+    updatedAt: readValidTimestamp(candidate.updatedAt),
+  };
+  if (accountEmail) rule.accountEmail = accountEmail;
+  if (randomFormat) rule.randomFormat = randomFormat;
+  return rule;
+}
+
 /** Sanitizes an arbitrary value from storage or backup import into valid website rules. */
 export function parseWebsiteRules(value: unknown): WebsiteRule[] {
   if (!Array.isArray(value)) return [];
 
   const bySite = new Map<string, WebsiteRule>();
   for (const item of value) {
-    if (!item || typeof item !== "object") continue;
-    const candidate = item as {
-      site?: unknown;
-      tag?: unknown;
-      accountEmail?: unknown;
-      mode?: unknown;
-      updatedAt?: unknown;
-    };
-
-    const site =
-      typeof candidate.site === "string"
-        ? extractRuleSiteKey(candidate.site)
-        : null;
-    const tag =
-      typeof candidate.tag === "string" ? sanitizeTag(candidate.tag) : "";
-    if (!site || !tag) continue;
-
-    const accountEmail =
-      typeof candidate.accountEmail === "string" &&
-      validateEmail(candidate.accountEmail).isValid
-        ? candidate.accountEmail.trim()
-        : undefined;
-    const mode: WebsiteRuleMode =
-      candidate.mode === "new" ? "new" : "reuse";
-    const updatedAt =
-      typeof candidate.updatedAt === "number" &&
-      Number.isFinite(candidate.updatedAt)
-        ? candidate.updatedAt
-        : Date.now();
-
-    bySite.set(site, {
-      site,
-      tag,
-      ...(accountEmail ? { accountEmail } : {}),
-      mode,
-      updatedAt,
-    });
+    const rule = sanitizeWebsiteRuleItem(item);
+    if (rule) bySite.set(rule.site, rule);
   }
 
   return Array.from(bySite.values()).sort((a, b) =>
@@ -148,6 +169,7 @@ export async function saveWebsiteRule(input: {
   tag: string;
   accountEmail?: string;
   mode?: WebsiteRuleMode;
+  randomFormat?: WebsiteRuleFormat;
 }): Promise<WebsiteRule | null> {
   const site = extractRuleSiteKey(input.site);
   const tag = sanitizeTag(input.tag);
@@ -157,6 +179,11 @@ export async function saveWebsiteRule(input: {
     input.accountEmail && validateEmail(input.accountEmail).isValid
       ? input.accountEmail.trim()
       : undefined;
+  const randomFormat = VALID_RULE_FORMATS.has(
+    input.randomFormat as WebsiteRuleFormat,
+  )
+    ? (input.randomFormat as WebsiteRuleFormat)
+    : undefined;
 
   const rules = await getWebsiteRules();
   const nextRule: WebsiteRule = {
@@ -164,6 +191,7 @@ export async function saveWebsiteRule(input: {
     tag,
     ...(accountEmail ? { accountEmail } : {}),
     mode: input.mode === "new" ? "new" : "reuse",
+    ...(randomFormat && randomFormat !== "tag" ? { randomFormat } : {}),
     updatedAt: Date.now(),
   };
 

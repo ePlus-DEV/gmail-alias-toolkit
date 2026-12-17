@@ -14,6 +14,7 @@ import { t } from "../lib/i18n";
 import { normalizeHostname } from "../src/utils/hostnameNormalizer";
 import {
   generateSuggestionsForWebsite,
+  getPreviousAliasForWebsite,
   saveWebsiteAlias,
 } from "../src/services/websiteAliasService";
 import {
@@ -556,6 +557,109 @@ export default defineBackground(() => {
   browser.windows?.onFocusChanged?.addListener(async (windowId) => {
     if (windowId === browser.windows.WINDOW_ID_NONE) return;
     await syncActiveTabContextMenu();
+  });
+
+  /** Resolves target account, site hostname, and alias to fill via keyboard command. */
+  async function resolveCommandFillTarget(
+    tabUrl: string | undefined,
+    baseEmail: string,
+    defaultFormat: AppSettings["randomFormat"],
+  ): Promise<{
+    targetAccount: string;
+    normalizedWebsite: string | null;
+    aliasToFill: string;
+  }> {
+    const rule = tabUrl ? await getWebsiteRuleForUrl(tabUrl) : null;
+    const targetAccount =
+      rule?.accountEmail && validateEmail(rule.accountEmail).isValid
+        ? rule.accountEmail
+        : baseEmail;
+    const normalizedWebsite = tabUrl ? normalizeHostname(tabUrl) : null;
+
+    if (tabUrl && normalizedWebsite) {
+      const prev =
+        rule?.mode === "new"
+          ? null
+          : await getPreviousAliasForWebsite(targetAccount, tabUrl);
+      if (prev?.alias) {
+        return { targetAccount, normalizedWebsite, aliasToFill: prev.alias };
+      }
+      const suggestions = await generateSuggestionsForWebsite(
+        targetAccount,
+        tabUrl,
+      );
+      if (suggestions[0]) {
+        return {
+          targetAccount,
+          normalizedWebsite,
+          aliasToFill: suggestions[0],
+        };
+      }
+    }
+
+    const fallbackTag = generateRandomString(defaultFormat || "private-mail");
+    const aliasToFill = generateAlias(targetAccount, fallbackTag) || "";
+    return { targetAccount, normalizedWebsite, aliasToFill };
+  }
+
+  /** Generates or reuses a site alias and fills it into the active tab via keyboard command. */
+  async function handleGenerateAndFillCommand() {
+    const tabs = await browser.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    const activeTab = tabs[0];
+    if (!activeTab?.id) return;
+
+    const result = (await browser.storage.local.get([
+      "email_accounts",
+      "base_email",
+      "app_settings",
+    ])) as {
+      email_accounts?: EmailAccount[];
+      base_email?: string;
+      app_settings?: AppSettings;
+    };
+
+    const baseEmail = resolveActiveAccountEmail(result);
+    if (!validateEmail(baseEmail).isValid) return;
+
+    const { targetAccount, normalizedWebsite, aliasToFill } =
+      await resolveCommandFillTarget(
+        activeTab.url,
+        baseEmail,
+        result.app_settings?.randomFormat,
+      );
+    if (!aliasToFill) return;
+
+    try {
+      const response = (await browser.tabs.sendMessage(activeTab.id, {
+        action: "fillEmail",
+        email: aliasToFill,
+        copyToClipboard: true,
+      })) as { filled?: boolean } | undefined;
+
+      if (response?.filled !== false) {
+        await saveAliasesToAccountHistory([aliasToFill], {
+          maxRecent: result.app_settings?.maxHistory || 20,
+          accountEmail: targetAccount,
+          website: normalizedWebsite || undefined,
+        });
+        if (normalizedWebsite) {
+          await saveWebsiteAlias(targetAccount, normalizedWebsite, aliasToFill);
+        }
+      }
+    } catch {
+      // Content script may not be loaded on restricted browser pages.
+    }
+  }
+
+  browser.commands?.onCommand?.addListener((command) => {
+    if (command === "generate-and-fill") {
+      handleGenerateAndFillCommand().catch(() => {
+        // Silently ignore transient command errors on restricted tabs.
+      });
+    }
   });
 
   browser.contextMenus.onClicked.addListener(async (info, tab) => {

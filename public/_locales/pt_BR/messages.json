@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Defina tag, conta e reutilização preferidas para domínios específicos."
+  },
+  "commandGenerateAndFill": {
+    "message": "Gerar e preencher um alias para o site atual"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Gerar e preencher alias do site"
+  },
+  "shortcutContextWebpage": {
+    "message": "Em qualquer campo de e-mail da página"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Sufixo de tag da regra"
+  },
+  "suggestRulePrompt": {
+    "message": "Salvar +$TAG$ como regra para $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Ativo"
+  },
+  "statusArchived": {
+    "message": "Arquivado"
+  },
+  "statusBurned": {
+    "message": "Descartado"
+  },
+  "allStatuses": {
+    "message": "Todos os status"
+  },
+  "copyGmailFilter": {
+    "message": "Copiar filtro do Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Status do alias atualizado"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Filtro do Gmail copiado"
+  },
+  "websitesTab": {
+    "message": "Sites"
+  },
+  "noSiteStatsYet": {
+    "message": "Nenhum uso por site registrado ainda"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias marcado(s) como descartado(s)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Exportar criptografado"
+  },
+  "toastEncryptedExported": {
+    "message": "Backup criptografado exportado"
+  },
+  "passphraseActionFailed": {
+    "message": "Não foi possível criptografar o backup"
+  },
+  "incorrectPassphraseError": {
+    "message": "Senha incorreta ou backup corrompido"
+  },
+  "passphraseRequiredError": {
+    "message": "Digite uma senha"
+  },
+  "passphraseMismatchError": {
+    "message": "As senhas não coincidem"
+  },
+  "encryptBackupTitle": {
+    "message": "Criptografar backup"
+  },
+  "decryptBackupTitle": {
+    "message": "Desbloquear backup criptografado"
+  },
+  "encryptBackupDescription": {
+    "message": "Protegido localmente com AES-256-GCM. Guarde esta senha para restaurar."
+  },
+  "decryptBackupDescription": {
+    "message": "Digite a senha usada ao exportar este backup criptografado."
+  },
+  "passphrasePlaceholder": {
+    "message": "Senha"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Confirmar senha"
+  },
+  "unlockBackup": {
+    "message": "Desbloquear"
   }
 }

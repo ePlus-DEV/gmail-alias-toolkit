@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildGmailFilterQuery,
   filterAliases,
   formatAliasesCsv,
   generateDotVariations,
@@ -162,6 +163,37 @@ describe("PR review regressions", () => {
     expect(csv).toContain("Email,Created At,Website,Note");
     expect(csv).toContain(
       '"user+""test""@gmail.com","","github","Quote ""here"""',
+    );
+  });
+
+  it("filters by lifecycle status and formats Gmail filter queries", () => {
+    const aliases = [
+      { email: "user+active@gmail.com", timestamp: 3000 },
+      {
+        email: "user+promo@gmail.com",
+        timestamp: 2000,
+        status: "burned" as const,
+      },
+      {
+        email: "user+old@gmail.com",
+        timestamp: 1000,
+        status: "archived" as const,
+      },
+    ];
+
+    expect(
+      filterAliases(aliases, {
+        viewMode: "all",
+        favorites: [],
+        searchQuery: "",
+        filterTag: "all",
+        filterStatus: "burned",
+        sortBy: "recent",
+      }).map((item) => item.email),
+    ).toEqual(["user+promo@gmail.com"]);
+
+    expect(buildGmailFilterQuery(" user+promo@gmail.com ")).toBe(
+      "to:(user+promo@gmail.com)",
     );
   });
 });

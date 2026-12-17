@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Filter,
   QrCode,
   Send,
   Star,
@@ -24,7 +25,12 @@ import { Tooltip } from "src/components/motion/tooltip";
 import { Table, type TableColumn } from "src/components/motion/table";
 import { AnimatedBadge } from "src/components/motion/animated-badge";
 import { t } from "../../../lib/i18n";
-import { getAliasTags, paginateItems, type StoredAliasEntry } from "../utils";
+import {
+  getAliasTags,
+  paginateItems,
+  type AliasStatus,
+  type StoredAliasEntry,
+} from "../utils";
 
 type Alias = StoredAliasEntry;
 
@@ -44,6 +50,8 @@ interface HistorySectionProps {
   setSearchQuery: (q: string) => void;
   filterTag: string;
   setFilterTag: (tag: string) => void;
+  filterStatus?: "all" | AliasStatus;
+  setFilterStatus?: (status: "all" | AliasStatus) => void;
   sortBy: "recent" | "alphabetical";
   setSortBy: (sort: "recent" | "alphabetical") => void;
   viewMode: "all" | "favorites";
@@ -66,10 +74,89 @@ interface HistorySectionProps {
   copyToClipboard: (email: string) => Promise<void>;
   onFillAlias?: (email: string, website?: string) => Promise<boolean>;
   onUpdateNote?: (email: string, note: string) => Promise<void>;
+  onUpdateStatus?: (email: string, status: AliasStatus) => Promise<void>;
+  onCopyGmailFilter?: (email: string) => Promise<void>;
   setQrAlias: (email: string | null) => void;
 }
 
-/** Recent aliases list with search, filter, pagination, notes, and bulk selection. */
+/** Inline editor for managing an alias note and lifecycle status (`active`, `archived`, `burned`). */
+function AliasManageDrawer({
+  editingAlias,
+  noteDraft,
+  statusDraft,
+  onNoteChange,
+  onStatusChange,
+  onSave,
+  onCancel,
+}: {
+  editingAlias: string;
+  noteDraft: string;
+  statusDraft: AliasStatus;
+  onNoteChange: (value: string) => void;
+  onStatusChange: (status: AliasStatus) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="mb-2.5 space-y-2 rounded-xl border border-border bg-muted/45 p-2.5">
+      <span className="block truncate font-mono text-[11px] font-semibold text-foreground">
+        {t("noteForAlias", shortenEmail(editingAlias))}
+      </span>
+      <Input
+        type="text"
+        value={noteDraft}
+        onChange={onNoteChange}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            onSave();
+          }
+          if (e.key === "Escape") onCancel();
+        }}
+        placeholder={t("aliasNotePlaceholder")}
+        className="w-full"
+      />
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-background p-0.5 border border-border/60">
+        {(
+          [
+            { value: "active", label: t("statusActive") },
+            { value: "archived", label: t("statusArchived") },
+            { value: "burned", label: t("statusBurned") },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onStatusChange(opt.value)}
+            className={`rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${
+              statusDraft === opt.value
+                ? opt.value === "burned"
+                  ? "bg-destructive/15 text-destructive"
+                  : "bg-primary/15 text-primary"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex justify-end gap-1.5">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onCancel}
+          className="h-7 rounded-lg px-2.5 text-xs"
+        >
+          {t("cancel")}
+        </Button>
+        <Button size="sm" onClick={onSave} className="h-7 rounded-lg px-3 text-xs">
+          {t("saveNote")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Recent aliases list with search, filter, lifecycle status, pagination, notes, and bulk selection. */
 export default function HistorySection({
   recentAliases,
   favorites,
@@ -77,6 +164,8 @@ export default function HistorySection({
   setSearchQuery,
   filterTag,
   setFilterTag,
+  filterStatus = "all",
+  setFilterStatus,
   sortBy,
   setSortBy,
   viewMode,
@@ -99,10 +188,13 @@ export default function HistorySection({
   copyToClipboard,
   onFillAlias,
   onUpdateNote,
+  onUpdateStatus,
+  onCopyGmailFilter,
   setQrAlias,
 }: HistorySectionProps) {
   const [editingNoteAlias, setEditingNoteAlias] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const [statusDraft, setStatusDraft] = useState<AliasStatus>("active");
 
   if (recentAliases.length === 0 && favorites.length === 0) return null;
 
@@ -110,18 +202,25 @@ export default function HistorySection({
     filteredAliases.length > 0 &&
     selectedAliases.size === filteredAliases.length;
 
-  /** Opens the inline note editor prefilled with any existing note. */
+  /** Opens the inline note and status drawer prefilled for the selected alias. */
   const handleStartEditNote = (alias: Alias) => {
     setEditingNoteAlias(alias.email);
     setNoteDraft(alias.note || "");
+    setStatusDraft(alias.status || "active");
   };
 
-  /** Saves the edited note and closes the inline note editor. */
+  /** Saves the edited note and lifecycle status and closes the drawer. */
   const handleSaveNote = async () => {
-    if (!editingNoteAlias || !onUpdateNote) return;
-    await onUpdateNote(editingNoteAlias, noteDraft);
+    if (!editingNoteAlias) return;
+    if (onUpdateNote) {
+      await onUpdateNote(editingNoteAlias, noteDraft);
+    }
+    if (onUpdateStatus) {
+      await onUpdateStatus(editingNoteAlias, statusDraft);
+    }
     setEditingNoteAlias(null);
     setNoteDraft("");
+    setStatusDraft("active");
   };
 
   // skipcq: JS-0415
@@ -294,45 +393,17 @@ export default function HistorySection({
         </Button>
       </div>
 
-      {/* Inline note editor */}
-      {editingNoteAlias && onUpdateNote && (
-        <div className="mb-2.5 space-y-2 rounded-xl border border-border bg-muted/45 p-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono text-[11px] font-semibold text-foreground">
-              {t("noteForAlias", shortenEmail(editingNoteAlias))}
-            </span>
-          </div>
-          <Input
-            type="text"
-            value={noteDraft}
-            onChange={setNoteDraft}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                handleSaveNote();
-              }
-              if (e.key === "Escape") setEditingNoteAlias(null);
-            }}
-            placeholder={t("aliasNotePlaceholder")}
-            className="w-full"
-          />
-          <div className="flex justify-end gap-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setEditingNoteAlias(null)}
-              className="h-7 rounded-lg px-2.5 text-xs"
-            >
-              {t("cancel")}
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSaveNote}
-              className="h-7 rounded-lg px-3 text-xs"
-            >
-              {t("saveNote")}
-            </Button>
-          </div>
-        </div>
+      {/* Inline note & lifecycle status editor */}
+      {editingNoteAlias && (onUpdateNote || onUpdateStatus) && (
+        <AliasManageDrawer
+          editingAlias={editingNoteAlias}
+          noteDraft={noteDraft}
+          statusDraft={statusDraft}
+          onNoteChange={setNoteDraft}
+          onStatusChange={setStatusDraft}
+          onSave={handleSaveNote}
+          onCancel={() => setEditingNoteAlias(null)}
+        />
       )}
 
       {/* Search and filters */}
@@ -370,7 +441,9 @@ export default function HistorySection({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div
+          className={`grid gap-2 ${setFilterStatus ? "grid-cols-3" : "grid-cols-2"}`}
+        >
           <Select
             value={filterTag}
             onValueChange={setFilterTag}
@@ -388,6 +461,26 @@ export default function HistorySection({
               ))}
             </SelectContent>
           </Select>
+
+          {setFilterStatus && (
+            <Select
+              value={filterStatus}
+              onValueChange={(value) =>
+                setFilterStatus(value as "all" | AliasStatus)
+              }
+              className="flex-1"
+            >
+              <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("allStatuses")}</SelectItem>
+                <SelectItem value="active">{t("statusActive")}</SelectItem>
+                <SelectItem value="archived">{t("statusArchived")}</SelectItem>
+                <SelectItem value="burned">{t("statusBurned")}</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
 
           <Select
             value={sortBy}
@@ -422,7 +515,10 @@ export default function HistorySection({
         copyToClipboard={copyToClipboard}
         canFillActiveTab={canFillActiveTab}
         onFillAlias={onFillAlias}
-        onStartEditNote={onUpdateNote ? handleStartEditNote : undefined}
+        onStartEditNote={
+          onUpdateNote || onUpdateStatus ? handleStartEditNote : undefined
+        }
+        onCopyGmailFilter={onCopyGmailFilter}
         setQrAlias={setQrAlias}
         viewMode={viewMode}
       />
@@ -430,7 +526,7 @@ export default function HistorySection({
   );
 }
 
-/** Paginated list of aliases with copy, fill, note, favorite, and QR actions. */
+/** Paginated list of aliases with copy, fill, filter, note/status, favorite, and QR actions. */
 function HistoryList({
   filteredAliases,
   currentPage,
@@ -446,6 +542,7 @@ function HistoryList({
   canFillActiveTab,
   onFillAlias,
   onStartEditNote,
+  onCopyGmailFilter,
   setQrAlias,
   viewMode,
 }: {
@@ -463,6 +560,7 @@ function HistoryList({
   canFillActiveTab?: boolean;
   onFillAlias?: (email: string, website?: string) => Promise<boolean>;
   onStartEditNote?: (alias: Alias) => void;
+  onCopyGmailFilter?: (email: string) => Promise<void>;
   setQrAlias: (email: string | null) => void;
   viewMode: "all" | "favorites";
 }) {
@@ -473,20 +571,13 @@ function HistoryList({
     startIndex,
     endIndex,
   } = paginateItems(filteredAliases, currentPage, itemsPerPage);
-  const actionsWidth = canFillActiveTab
-    ? onStartEditNote
-      ? "104px"
-      : "82px"
-    : onStartEditNote
-      ? "82px"
-      : "58px";
-  const emailWidth = isSelectMode
-    ? canFillActiveTab
-      ? "142px"
-      : "152px"
-    : canFillActiveTab
-      ? "174px"
-      : "184px";
+  const actionCount =
+    2 +
+    (canFillActiveTab ? 1 : 0) +
+    (onStartEditNote ? 1 : 0) +
+    (onCopyGmailFilter ? 1 : 0);
+  const actionsWidth = `${actionCount * 22 + 12}px`;
+  const emailWidth = `${Math.max(118, 286 - (isSelectMode ? 32 : 0) - (actionCount * 22 + 12))}px`;
 
   const columns = useMemo<TableColumn<Alias>[]>(
     () => [
@@ -521,12 +612,36 @@ function HistoryList({
               className="block max-w-full cursor-pointer rounded px-1 py-0.5 text-left transition-colors hover:bg-muted"
               aria-label={t("copyToClipboard")}
             >
-              <span className="block truncate font-mono text-[12px] text-foreground">
+              <span
+                className={`block truncate font-mono text-[12px] ${
+                  alias.status === "burned"
+                    ? "line-through text-destructive/80"
+                    : alias.status === "archived"
+                      ? "text-muted-foreground"
+                      : "text-foreground"
+                }`}
+              >
                 {shortenEmail(alias.email)}
               </span>
-              {(alias.website || alias.note) && (
+              {(alias.website ||
+                alias.note ||
+                (alias.useCount && alias.useCount > 1) ||
+                (alias.status && alias.status !== "active")) && (
                 <span className="block truncate text-[10px] text-muted-foreground">
-                  {[alias.website, alias.note].filter(Boolean).join(" · ")}
+                  {[
+                    alias.website,
+                    alias.note,
+                    alias.useCount && alias.useCount > 1
+                      ? `×${alias.useCount}`
+                      : undefined,
+                    alias.status === "burned"
+                      ? t("statusBurned")
+                      : alias.status === "archived"
+                        ? t("statusArchived")
+                        : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               )}
             </button>
@@ -566,13 +681,26 @@ function HistoryList({
                     variant="ghost"
                     size="icon"
                     className={`h-[22px] w-[22px] rounded p-0 transition-colors hover:bg-background focus:outline-none ${
-                      alias.note
+                      alias.note || (alias.status && alias.status !== "active")
                         ? "text-primary hover:text-primary"
                         : "text-muted-foreground hover:text-primary"
                     }`}
                     aria-label={t("editNote")}
                   >
                     <StickyNote className="h-3 w-3" />
+                  </Button>
+                </Tooltip>
+              )}
+              {onCopyGmailFilter && (
+                <Tooltip content={t("copyGmailFilter")}>
+                  <Button
+                    onClick={() => onCopyGmailFilter(alias.email)}
+                    variant="ghost"
+                    size="icon"
+                    className="h-[22px] w-[22px] rounded p-0 text-muted-foreground transition-colors hover:bg-background hover:text-primary focus:outline-none"
+                    aria-label={t("copyGmailFilter")}
+                  >
+                    <Filter className="h-3 w-3" />
                   </Button>
                 </Tooltip>
               )}
@@ -623,6 +751,7 @@ function HistoryList({
       emailWidth,
       favorites,
       isSelectMode,
+      onCopyGmailFilter,
       onFillAlias,
       onStartEditNote,
       selectedAliases,

@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "도메인별 기본 태그, 계정 및 재사용 방식을 설정합니다."
+  },
+  "commandGenerateAndFill": {
+    "message": "현재 웹사이트용 별칭 생성 및 입력"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "웹사이트 별칭 생성 및 입력"
+  },
+  "shortcutContextWebpage": {
+    "message": "웹페이지의 모든 이메일 입력란"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "규칙 태그 접미사"
+  },
+  "suggestRulePrompt": {
+    "message": "$HOST$ 규칙으로 +$TAG$ 저장할까요?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "활성"
+  },
+  "statusArchived": {
+    "message": "보관됨"
+  },
+  "statusBurned": {
+    "message": "차단됨"
+  },
+  "allStatuses": {
+    "message": "모든 상태"
+  },
+  "copyGmailFilter": {
+    "message": "Gmail 필터 복사"
+  },
+  "toastStatusUpdated": {
+    "message": "별칭 상태가 업데이트되었습니다"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Gmail 필터 검색어를 복사했습니다"
+  },
+  "websitesTab": {
+    "message": "웹사이트"
+  },
+  "noSiteStatsYet": {
+    "message": "아직 기록된 웹사이트가 없습니다"
+  },
+  "burnedAliasesSummary": {
+    "message": "별칭 $COUNT$개가 차단됨으로 표시됨",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "암호화하여 내보내기"
+  },
+  "toastEncryptedExported": {
+    "message": "암호화된 백업을 내보냈습니다"
+  },
+  "passphraseActionFailed": {
+    "message": "백업을 암호화할 수 없습니다"
+  },
+  "incorrectPassphraseError": {
+    "message": "암호가 잘못되었거나 백업이 손상되었습니다"
+  },
+  "passphraseRequiredError": {
+    "message": "암호를 입력해 주세요"
+  },
+  "passphraseMismatchError": {
+    "message": "암호가 일치하지 않습니다"
+  },
+  "encryptBackupTitle": {
+    "message": "백업 암호화"
+  },
+  "decryptBackupTitle": {
+    "message": "암호화된 백업 잠금 해제"
+  },
+  "encryptBackupDescription": {
+    "message": "로컬에서 AES-256-GCM으로 보호됩니다. 복원 시 이 암호가 필요합니다."
+  },
+  "decryptBackupDescription": {
+    "message": "이 암호화된 백업을 내보낼 때 사용한 암호를 입력하세요."
+  },
+  "passphrasePlaceholder": {
+    "message": "암호"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "암호 확인"
+  },
+  "unlockBackup": {
+    "message": "잠금 해제"
   }
 }

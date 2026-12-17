@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Set a preferred tag, account, and reuse behavior for specific domains."
+  },
+  "commandGenerateAndFill": {
+    "message": "Generate and fill an alias for the current website"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Generate & fill website alias"
+  },
+  "shortcutContextWebpage": {
+    "message": "On any webpage email field"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Rule tag suffix"
+  },
+  "suggestRulePrompt": {
+    "message": "Save +$TAG$ as rule for $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Active"
+  },
+  "statusArchived": {
+    "message": "Archived"
+  },
+  "statusBurned": {
+    "message": "Burned"
+  },
+  "allStatuses": {
+    "message": "All statuses"
+  },
+  "copyGmailFilter": {
+    "message": "Copy Gmail filter"
+  },
+  "toastStatusUpdated": {
+    "message": "Alias status updated"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Copied Gmail filter query"
+  },
+  "websitesTab": {
+    "message": "Websites"
+  },
+  "noSiteStatsYet": {
+    "message": "No website usage recorded yet"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias(es) marked as burned",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Export Encrypted"
+  },
+  "toastEncryptedExported": {
+    "message": "Encrypted backup exported"
+  },
+  "passphraseActionFailed": {
+    "message": "Could not encrypt backup"
+  },
+  "incorrectPassphraseError": {
+    "message": "Incorrect passphrase or corrupted backup"
+  },
+  "passphraseRequiredError": {
+    "message": "Please enter a passphrase"
+  },
+  "passphraseMismatchError": {
+    "message": "Passphrases do not match"
+  },
+  "encryptBackupTitle": {
+    "message": "Encrypt Backup"
+  },
+  "decryptBackupTitle": {
+    "message": "Unlock Encrypted Backup"
+  },
+  "encryptBackupDescription": {
+    "message": "Protected locally with AES-256-GCM. Remember this passphrase to restore later."
+  },
+  "decryptBackupDescription": {
+    "message": "Enter the passphrase used when this encrypted backup was exported."
+  },
+  "passphrasePlaceholder": {
+    "message": "Passphrase"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Confirm passphrase"
+  },
+  "unlockBackup": {
+    "message": "Unlock"
   }
 }

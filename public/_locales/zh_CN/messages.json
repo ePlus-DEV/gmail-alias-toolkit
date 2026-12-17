@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "为指定域名配置优先标签、账号以及复用模式。"
+  },
+  "commandGenerateAndFill": {
+    "message": "为当前网站生成并填写别名"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "生成并填写网站别名"
+  },
+  "shortcutContextWebpage": {
+    "message": "任意网页邮箱输入框"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "规则标签后缀"
+  },
+  "suggestRulePrompt": {
+    "message": "将 +$TAG$ 保存为 $HOST$ 的规则？",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "启用"
+  },
+  "statusArchived": {
+    "message": "已归档"
+  },
+  "statusBurned": {
+    "message": "已停用"
+  },
+  "allStatuses": {
+    "message": "所有状态"
+  },
+  "copyGmailFilter": {
+    "message": "复制 Gmail 筛选条件"
+  },
+  "toastStatusUpdated": {
+    "message": "别名状态已更新"
+  },
+  "toastGmailFilterCopied": {
+    "message": "已复制 Gmail 筛选语句"
+  },
+  "websitesTab": {
+    "message": "网站"
+  },
+  "noSiteStatsYet": {
+    "message": "暂无网站使用统计"
+  },
+  "burnedAliasesSummary": {
+    "message": "有 $COUNT$ 个别名已标记为停用",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "加密导出"
+  },
+  "toastEncryptedExported": {
+    "message": "已导出加密备份"
+  },
+  "passphraseActionFailed": {
+    "message": "无法加密备份"
+  },
+  "incorrectPassphraseError": {
+    "message": "密码错误或备份文件已损坏"
+  },
+  "passphraseRequiredError": {
+    "message": "请输入密码"
+  },
+  "passphraseMismatchError": {
+    "message": "两次输入的密码不一致"
+  },
+  "encryptBackupTitle": {
+    "message": "加密备份"
+  },
+  "decryptBackupTitle": {
+    "message": "解锁加密备份"
+  },
+  "encryptBackupDescription": {
+    "message": "本地使用 AES-256-GCM 加密。请牢记此密码以便日后恢复。"
+  },
+  "decryptBackupDescription": {
+    "message": "请输入导出此加密备份时设置的密码。"
+  },
+  "passphrasePlaceholder": {
+    "message": "密码"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "确认密码"
+  },
+  "unlockBackup": {
+    "message": "解锁"
   }
 }

@@ -97,6 +97,7 @@ export default function ExtensionUpdateBanner() {
   });
   const [isChecking, setIsChecking] = useState(false);
 
+  /** Syncs cached update state while clearing already-installed updates. */
   const syncState = useCallback(
     async (nextState: ExtensionUpdateState) => {
       const usableState = clearInstalledUpdate(nextState, installedVersion);
@@ -109,6 +110,7 @@ export default function ExtensionUpdateBanner() {
   useEffect(() => {
     let active = true;
 
+    /** Loads cached update state and performs an initial Store update check. */
     const initialize = async () => {
       const storedState = await readUpdateState();
       if (active) await syncState(storedState);
@@ -117,6 +119,7 @@ export default function ExtensionUpdateBanner() {
       if (active) await syncState(checkedState);
     };
 
+    /** Persists and surfaces a pending browser update when notified. */
     const handleUpdateAvailable = async (details: { version: string }) => {
       const currentState = await readUpdateState();
       const nextState = markExtensionUpdateReady(
@@ -128,6 +131,7 @@ export default function ExtensionUpdateBanner() {
       if (active) setUpdateState(nextState);
     };
 
+    /** Keeps banner state synchronized across open extension contexts. */
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown }>,
       areaName: string,
@@ -165,6 +169,7 @@ export default function ExtensionUpdateBanner() {
     { current: installedVersion, latest: availableVersion },
   );
 
+  /** Reloads an available update or triggers an explicit Store check. */
   const handleUpdate = async () => {
     if (updateState.status === "ready") {
       updateRuntime.reload();
@@ -179,6 +184,7 @@ export default function ExtensionUpdateBanner() {
     if (nextState.status === "ready") updateRuntime.reload();
   };
 
+  /** Snoozes the update banner temporarily. */
   const handleLater = async () => {
     const nextState = snoozeExtensionUpdate(updateState, Date.now());
     setUpdateState(nextState);

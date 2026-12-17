@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Настройте тег, аккаунт и режим повторного использования для доменов."
+  },
+  "commandGenerateAndFill": {
+    "message": "Создать и вставить псевдоним для текущего сайта"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Создать и вставить псевдоним сайта"
+  },
+  "shortcutContextWebpage": {
+    "message": "В любом поле email на странице"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Суффикс тега правила"
+  },
+  "suggestRulePrompt": {
+    "message": "Сохранить +$TAG$ как правило для $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Активен"
+  },
+  "statusArchived": {
+    "message": "В архиве"
+  },
+  "statusBurned": {
+    "message": "Заблокирован"
+  },
+  "allStatuses": {
+    "message": "Все статусы"
+  },
+  "copyGmailFilter": {
+    "message": "Копировать фильтр Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Статус псевдонима обновлён"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Фильтр Gmail скопирован"
+  },
+  "websitesTab": {
+    "message": "Сайты"
+  },
+  "noSiteStatsYet": {
+    "message": "Статистика по сайтам пока отсутствует"
+  },
+  "burnedAliasesSummary": {
+    "message": "Заблокировано псевдонимов: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Зашифрованный экспорт"
+  },
+  "toastEncryptedExported": {
+    "message": "Зашифрованная резервная копия экспортирована"
+  },
+  "passphraseActionFailed": {
+    "message": "Не удалось зашифровать копию"
+  },
+  "incorrectPassphraseError": {
+    "message": "Неверный пароль или повреждённый файл"
+  },
+  "passphraseRequiredError": {
+    "message": "Введите пароль"
+  },
+  "passphraseMismatchError": {
+    "message": "Пароли не совпадают"
+  },
+  "encryptBackupTitle": {
+    "message": "Зашифровать копию"
+  },
+  "decryptBackupTitle": {
+    "message": "Расшифровать резервную копию"
+  },
+  "encryptBackupDescription": {
+    "message": "Защищено локально AES-256-GCM. Запомните пароль для восстановления."
+  },
+  "decryptBackupDescription": {
+    "message": "Введите пароль, использованный при экспорте этой копии."
+  },
+  "passphrasePlaceholder": {
+    "message": "Пароль"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Подтвердите пароль"
+  },
+  "unlockBackup": {
+    "message": "Разблокировать"
   }
 }

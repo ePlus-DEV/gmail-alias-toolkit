@@ -376,11 +376,16 @@ export function getDotVariationCandidates(
   return variations.length > 0 ? variations : [username];
 }
 
+export type AliasStatus = "active" | "archived" | "burned";
+
 export interface StoredAliasEntry {
   email: string;
   timestamp: number;
   website?: string;
   note?: string;
+  status?: AliasStatus;
+  useCount?: number;
+  lastUsedAt?: number;
 }
 
 /** Merges favorite-only entries into history so starred aliases remain visible after rotation. */
@@ -408,7 +413,19 @@ export function mergeFavoriteAliases<T extends StoredAliasEntry>(
   return Array.from(byEmail.values());
 }
 
-/** Filters and sorts aliases by view mode, search query (email/website/note), tag, and sort order. */
+/** Returns whether an alias entry matches the normalized search text across email, website, note, and status. */
+function matchesAliasSearch(
+  alias: StoredAliasEntry,
+  normalizedQuery: string,
+): boolean {
+  if (!normalizedQuery) return true;
+  if (alias.email.toLowerCase().includes(normalizedQuery)) return true;
+  if (alias.website?.toLowerCase().includes(normalizedQuery)) return true;
+  if (alias.note?.toLowerCase().includes(normalizedQuery)) return true;
+  return Boolean(alias.status?.toLowerCase().includes(normalizedQuery));
+}
+
+/** Filters and sorts aliases by view mode, search query (email/website/note), tag, status, and sort order. */
 export function filterAliases<T extends StoredAliasEntry>(
   aliases: T[],
   opts: {
@@ -416,28 +433,26 @@ export function filterAliases<T extends StoredAliasEntry>(
     favorites: string[];
     searchQuery: string;
     filterTag: string;
+    filterStatus?: "all" | AliasStatus;
     sortBy: "recent" | "alphabetical";
   },
 ): T[] {
   const normalizedSearchQuery = opts.searchQuery.trim().toLowerCase();
   const favoriteEmails = new Set(opts.favorites);
+  const expectedStatus = opts.filterStatus || "all";
 
   return aliases
     .filter((alias) => {
-      if (opts.viewMode === "favorites" && !favoriteEmails.has(alias.email))
+      if (opts.viewMode === "favorites" && !favoriteEmails.has(alias.email)) {
         return false;
-      if (normalizedSearchQuery) {
-        const matchesEmail = alias.email
-          .toLowerCase()
-          .includes(normalizedSearchQuery);
-        const matchesWebsite = alias.website
-          ?.toLowerCase()
-          .includes(normalizedSearchQuery);
-        const matchesNote = alias.note
-          ?.toLowerCase()
-          .includes(normalizedSearchQuery);
-        if (!matchesEmail && !matchesWebsite && !matchesNote) return false;
       }
+      if (
+        expectedStatus !== "all" &&
+        (alias.status || "active") !== expectedStatus
+      ) {
+        return false;
+      }
+      if (!matchesAliasSearch(alias, normalizedSearchQuery)) return false;
       if (opts.filterTag !== "all") {
         const tagMatch = alias.email.match(/\+([^@]+)@/);
         const emailTag = tagMatch ? tagMatch[1] : null;
@@ -447,9 +462,15 @@ export function filterAliases<T extends StoredAliasEntry>(
     })
     .sort((a, b) =>
       opts.sortBy === "recent"
-        ? b.timestamp - a.timestamp
+        ? (b.lastUsedAt ?? b.timestamp) - (a.lastUsedAt ?? a.timestamp)
         : a.email.localeCompare(b.email),
     );
+}
+
+/** Builds a Gmail search filter query matching recipients for the given alias address. */
+export function buildGmailFilterQuery(aliasEmail: string): string {
+  const trimmed = aliasEmail.trim();
+  return trimmed ? `to:(${trimmed})` : "";
 }
 
 /** Escapes a single CSV field safely. */
@@ -457,7 +478,7 @@ function escapeCsvCell(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
-/** Formats stored aliases into a safe CSV string with optional website and note columns. */
+/** Formats stored aliases into a safe CSV string with website, note, status, and use count columns. */
 export function formatAliasesCsv(aliases: StoredAliasEntry[]): string {
   const rows = aliases.map((alias) => {
     const isoDate = Number.isFinite(alias.timestamp)
@@ -468,9 +489,11 @@ export function formatAliasesCsv(aliases: StoredAliasEntry[]): string {
       escapeCsvCell(isoDate),
       escapeCsvCell(alias.website || ""),
       escapeCsvCell(alias.note || ""),
+      escapeCsvCell(alias.status || "active"),
+      escapeCsvCell(String(alias.useCount ?? 1)),
     ].join(",");
   });
-  return `Email,Created At,Website,Note\n${rows.join("\n")}`;
+  return `Email,Created At,Website,Note,Status,Uses\n${rows.join("\n")}`;
 }
 
 /** Extracts the unique plus-addressing tags used by a history collection. */

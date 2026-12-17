@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Đặt thẻ ưu tiên, tài khoản và cách dùng lại bí danh cho từng tên miền."
+  },
+  "commandGenerateAndFill": {
+    "message": "Tạo và điền alias cho trang web hiện tại"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Tạo & điền alias trang web"
+  },
+  "shortcutContextWebpage": {
+    "message": "Trên ô email ở trang web bất kỳ"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Hậu tố theo tag rule"
+  },
+  "suggestRulePrompt": {
+    "message": "Lưu +$TAG$ làm rule cho $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Đang dùng"
+  },
+  "statusArchived": {
+    "message": "Lưu trữ"
+  },
+  "statusBurned": {
+    "message": "Đã chặn"
+  },
+  "allStatuses": {
+    "message": "Mọi trạng thái"
+  },
+  "copyGmailFilter": {
+    "message": "Sao chép bộ lọc Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Đã cập nhật trạng thái alias"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Đã sao chép chuỗi lọc Gmail"
+  },
+  "websitesTab": {
+    "message": "Trang web"
+  },
+  "noSiteStatsYet": {
+    "message": "Chưa có thống kê trang web nào"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias đang đánh dấu đã chặn",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Xuất bản mã hóa"
+  },
+  "toastEncryptedExported": {
+    "message": "Đã xuất bản sao lưu mã hóa"
+  },
+  "passphraseActionFailed": {
+    "message": "Không thể mã hóa bản sao lưu"
+  },
+  "incorrectPassphraseError": {
+    "message": "Sai mật khẩu hoặc tệp sao lưu bị hỏng"
+  },
+  "passphraseRequiredError": {
+    "message": "Vui lòng nhập mật khẩu"
+  },
+  "passphraseMismatchError": {
+    "message": "Mật khẩu xác nhận không khớp"
+  },
+  "encryptBackupTitle": {
+    "message": "Mã hóa bản sao lưu"
+  },
+  "decryptBackupTitle": {
+    "message": "Mở khóa bản sao lưu mã hóa"
+  },
+  "encryptBackupDescription": {
+    "message": "Mã hóa cục bộ bằng AES-256-GCM. Hãy ghi nhớ mật khẩu này để khôi phục sau."
+  },
+  "decryptBackupDescription": {
+    "message": "Nhập mật khẩu đã dùng khi xuất bản sao lưu mã hóa này."
+  },
+  "passphrasePlaceholder": {
+    "message": "Mật khẩu bảo vệ"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Nhập lại mật khẩu"
+  },
+  "unlockBackup": {
+    "message": "Mở khóa"
   }
 }

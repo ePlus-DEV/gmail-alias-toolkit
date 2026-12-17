@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Ustaw preferowany tag, konto i sposób ponownego użycia dla domen."
+  },
+  "commandGenerateAndFill": {
+    "message": "Wygeneruj i wpisz alias dla bieżącej strony"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Wygeneruj i wpisz alias strony"
+  },
+  "shortcutContextWebpage": {
+    "message": "Na dowolnym polu e-mail strony"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Sufiks tagu reguły"
+  },
+  "suggestRulePrompt": {
+    "message": "Zapisać +$TAG$ jako regułę dla $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Aktywny"
+  },
+  "statusArchived": {
+    "message": "Zarchiwizowany"
+  },
+  "statusBurned": {
+    "message": "Spalony"
+  },
+  "allStatuses": {
+    "message": "Wszystkie statusy"
+  },
+  "copyGmailFilter": {
+    "message": "Kopiuj filtr Gmaila"
+  },
+  "toastStatusUpdated": {
+    "message": "Zaktualizowano status aliasu"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Skopiowano filtr Gmaila"
+  },
+  "websitesTab": {
+    "message": "Strony"
+  },
+  "noSiteStatsYet": {
+    "message": "Brak zapisanych statystyk stron"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias(ów) oznaczono jako spalone",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Eksportuj zaszyfrowany"
+  },
+  "toastEncryptedExported": {
+    "message": "Wyeksportowano zaszyfrowaną kopię"
+  },
+  "passphraseActionFailed": {
+    "message": "Nie udało się zaszyfrować kopii"
+  },
+  "incorrectPassphraseError": {
+    "message": "Błędne hasło lub uszkodzona kopia"
+  },
+  "passphraseRequiredError": {
+    "message": "Wpisz hasło"
+  },
+  "passphraseMismatchError": {
+    "message": "Hasła nie są zgodne"
+  },
+  "encryptBackupTitle": {
+    "message": "Zaszyfruj kopię"
+  },
+  "decryptBackupTitle": {
+    "message": "Odblokuj zaszyfrowaną kopię"
+  },
+  "encryptBackupDescription": {
+    "message": "Chronione lokalnie za pomocą AES-256-GCM. Zapamiętaj hasło do przywrócenia."
+  },
+  "decryptBackupDescription": {
+    "message": "Podaj hasło użyte podczas eksportu tej kopii zapasowej."
+  },
+  "passphrasePlaceholder": {
+    "message": "Hasło"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Potwierdź hasło"
+  },
+  "unlockBackup": {
+    "message": "Odblokuj"
   }
 }

@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Define una etiqueta, cuenta y reutilización preferidas para cada dominio."
+  },
+  "commandGenerateAndFill": {
+    "message": "Generar y rellenar un alias para el sitio actual"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Generar y rellenar alias del sitio"
+  },
+  "shortcutContextWebpage": {
+    "message": "En cualquier campo de correo web"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Sufijo de etiqueta de regla"
+  },
+  "suggestRulePrompt": {
+    "message": "¿Guardar +$TAG$ como regla para $HOST$?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Activo"
+  },
+  "statusArchived": {
+    "message": "Archivado"
+  },
+  "statusBurned": {
+    "message": "Bloqueado"
+  },
+  "allStatuses": {
+    "message": "Todos los estados"
+  },
+  "copyGmailFilter": {
+    "message": "Copiar filtro de Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Estado del alias actualizado"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Filtro de Gmail copiado"
+  },
+  "websitesTab": {
+    "message": "Sitios"
+  },
+  "noSiteStatsYet": {
+    "message": "Aún no hay uso de sitios registrado"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias marcados como bloqueados",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Exportar cifrado"
+  },
+  "toastEncryptedExported": {
+    "message": "Copia cifrada exportada"
+  },
+  "passphraseActionFailed": {
+    "message": "No se pudo cifrar la copia de seguridad"
+  },
+  "incorrectPassphraseError": {
+    "message": "Contraseña incorrecta o archivo dañado"
+  },
+  "passphraseRequiredError": {
+    "message": "Por favor ingresa una contraseña"
+  },
+  "passphraseMismatchError": {
+    "message": "Las contraseñas no coinciden"
+  },
+  "encryptBackupTitle": {
+    "message": "Cifrar copia de seguridad"
+  },
+  "decryptBackupTitle": {
+    "message": "Desbloquear copia cifrada"
+  },
+  "encryptBackupDescription": {
+    "message": "Protegido localmente con AES-256-GCM. Recuerda esta contraseña para restaurar."
+  },
+  "decryptBackupDescription": {
+    "message": "Ingresa la contraseña usada al exportar esta copia cifrada."
+  },
+  "passphrasePlaceholder": {
+    "message": "Contraseña"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Confirmar contraseña"
+  },
+  "unlockBackup": {
+    "message": "Desbloquear"
   }
 }
