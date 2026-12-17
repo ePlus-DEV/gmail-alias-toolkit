@@ -5,6 +5,58 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.4] - 2026-12-17
+### :sparkles: New Features
+- [`df17db0`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/df17db0403f5a9be9888ebe34f60c7c07e497a12) - add extension update state utilities *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`20e4d5f`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/20e4d5f8c3c589f631ac42ee3a176798697d6332) - localize extension update prompt *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`d4a5d12`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/d4a5d123b02040f235ef757eec25fd7f87efa911) - add non-blocking extension update banner *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`11c4c4d`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/11c4c4d502a985d4432a1e822e0a122e08a09a8c) - show extension update prompt below popup header *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`82af09c`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/82af09cdef96ab71c4952045aa997a69ce382f83) - add site rules, full backups, quick fill and fix extension bugs *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`53a6f22`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/53a6f224373fb181fbe89da90692cda7eb58f9d8) - add alias lifecycle, encrypted backup, command fill, rule formats, and shadow DOM support *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+
+### :bug: Bug Fixes
+- [`ba2b9fb`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/ba2b9fb6805f71784f9274e6602b73a68e61cf62) - reject malformed alias tags *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`45e514e`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/45e514e6dc8f01c9668a4c2b3d219d67f21c3f30) - preserve TypeScript compatibility on WXT 0.21 *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`6aacaf3`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/6aacaf32835c4f738ddfd23a8ec314904c013af0) - keep WXT 0.20 TypeScript checks during security upgrade *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`36b6dba`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/36b6dba0fa391106e3a565933feaf1bc1ca6ae6a) - validate alias inputs consistently and reuse mailbox parsing for random batches *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`7051d69`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/7051d690ebeeb26eeb6bf32ff12eee4e130146cf) - resolve remaining DeepSource issues and improve documentation coverage *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`b90d57a`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/b90d57a2a45abf9a793b43ecc3fc05cef8954a58) - resolve final JS-0242 and JS-0415 DeepSource findings *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`9d8d903`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/9d8d9034802be0d1d51361d299ad423244fa9c38) - resolve DeepSource JavaScript issues in content, popup, banner, and backup *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`8a5858e`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/8a5858ee7ae34cf8d6ab1702929e64c0c337bada) - resolve DeepSource issues in ResizeObserver test stub and clampQuickCount test *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+
+### :recycle: Refactors
+- [`bfea1b3`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/bfea1b315b6500804c06d5d64b5c5196914aead9) - flatten HistorySection filter and tab JSX depth *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+
+### :white_check_mark: Tests
+- [`dc1567b`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/dc1567b26faf27344b810c1dc099db653308a569) - cover extension update prompt behavior *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`8c8694c`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/8c8694cb8e3bebebe349fbe820f0e9d75dfe7249) - cover update prompt localization *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`637e148`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/637e14885370ce616c9976575d9b687ea2aefac7) - cover malformed alias generation *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+
+### :wrench: Chores
+- [`0f6fd61`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/0f6fd6173daa67e82d760091e0a7f8173719c2af) - **deps-dev**: bump postcss from 8.5.16 to 8.5.18 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`bdfb8b1`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/bdfb8b1be460e27b24f59b733692e8158048f464) - **deps**: bump tar from 7.5.19 to 7.5.22 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`7f22f49`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/7f22f492deb630eb3f4f68235ec64a09065bfd49) - **deps**: bump brace-expansion from 1.1.16 to 1.1.18 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`cb56448`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/cb564487f61767c7ddea0062bda626354ea4d02f) - **deps**: bump undici from 7.28.0 to 7.29.0 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`52f3792`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/52f37926e46350306c314a02cc64f1048252082b) - **deps-dev**: bump postcss from 8.5.18 to 8.5.23 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`f38369e`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/f38369efb5481d699a9452c52b6a612fd555df3d) - **deps**: bump browserslist from 4.28.1 to 4.28.9 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`a2ab1f3`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/a2ab1f32d7e89b97e2fb12156d1954f010e7d372) - **deps-dev**: bump vitest from 4.1.9 to 4.1.11 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`3bced98`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/3bced9893b473a26e30ecca86a48845f470f6074) - **deps**: bump ip-address from 10.2.0 to 10.7.2 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`c6d66b3`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/c6d66b328b101f01804566aed46198092f2b71e4) - **deps**: bump undici from 7.29.0 to 7.30.0 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`a9b4256`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/a9b425620327158a9a3235e2b23f0465d39bd587) - **deps**: bump brace-expansion from 1.1.18 to 1.1.21 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`bcf1cf1`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/bcf1cf1ab4b5b06eea2916f5a61b237733dadd24) - **release**: prepare 1.3.4 security maintenance release *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`15b0471`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/15b047153f49efaaf5c76059776b4a168f93ac22) - **deps**: bump source-map-js from 1.2.1 to 1.2.2 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`4b7d90e`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/4b7d90e3358529bcd35082a03bae5080f90fbe0a) - **security**: refresh vulnerable dependency resolutions *(commit by [@github-actions[bot]](https://github.com/apps/github-actions))*
+- [`c1ef148`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/c1ef1487b0bc2e8c1def00264f1746f7e63695ff) - **security**: upgrade WXT dependency stack *(commit by [@github-actions[bot]](https://github.com/apps/github-actions))*
+- [`c79e11d`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/c79e11d7dfcca72b4cd0f519dcfec721f335757d) - **security**: resolve final audited dependency *(commit by [@github-actions[bot]](https://github.com/apps/github-actions))*
+- [`02669f3`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/02669f338b4597317f39f641e2bbf9d6a034f27c) - remove redundant WXT tsconfig hook *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+- [`1222dbd`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/1222dbd7818c95ff489bd8dab674f098bf81275c) - **deps**: bump undici from 7.30.0 to 7.30.1 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`791fb1b`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/791fb1b964b7cfd3ceff96863920f0196bf1c566) - **deps**: bump ip-address from 10.7.3 to 10.7.5 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`67b4a1a`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/67b4a1a9f52da9b1b9907b007614d122a0b05772) - **deps**: bump postcss-selector-parser from 6.1.4 to 6.1.5 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`dbaf011`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/dbaf0116fb8e651162f54748d5463584b21c4a94) - **deps-dev**: bump vite from 8.3.2 to 8.3.7 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`6924f61`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/6924f6106f512be594f3f66676d86d13806f61c7) - **deps**: bump semver from 6.3.1 to 6.3.2 *(commit by [@dependabot[bot]](https://github.com/apps/dependabot))*
+- [`e36477c`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/e36477c85f328ff2417ab37e56c292042f10dd01) - merge dev into feat/v1.4-alias-notes and resolve DeepSource issues *(commit by [@hoangsvit](https://github.com/hoangsvit))*
+
+
 ## [1.3.3] - 2026-07-29
 ### :bug: Bug Fixes
 - [`12f4d2f`](https://github.com/ePlus-DEV/gmail-alias-toolkit/commit/12f4d2fbb85bd4138f9e5e28247f2599c4fb36f9) - preserve active account domain in website aliases *(commit by [@hoangsvit](https://github.com/hoangsvit))*
@@ -429,3 +481,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [1.3.1]: https://github.com/ePlus-DEV/gmail-alias-toolkit/compare/1.3.0...1.3.1
 [1.3.2]: https://github.com/ePlus-DEV/gmail-alias-toolkit/compare/1.3.1...1.3.2
 [1.3.3]: https://github.com/ePlus-DEV/gmail-alias-toolkit/compare/1.3.2...1.3.3
+[1.3.4]: https://github.com/ePlus-DEV/gmail-alias-toolkit/compare/1.3.3...1.3.4
