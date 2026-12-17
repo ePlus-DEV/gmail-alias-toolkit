@@ -287,6 +287,130 @@ function HistoryBulkActionBar({
   );
 }
 
+/** Small close icon for clearing the search input. */
+function ClearSearchIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M6 18L18 6M6 6l12 12"
+      />
+    </svg>
+  );
+}
+
+/** Search text field with clear button for filtering alias history. */
+function HistorySearchInput({
+  searchQuery,
+  setSearchQuery,
+}: {
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+}) {
+  return (
+    <div className="relative">
+      <Input
+        type="text"
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder={t("searchAliases")}
+        className="w-full"
+      />
+      {searchQuery && (
+        <Button
+          onClick={() => setSearchQuery("")}
+          variant="ghost"
+          size="icon"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground dark:hover:text-muted-foreground"
+          aria-label={t("close")}
+        >
+          <ClearSearchIcon />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Dropdown filter selects for tag, lifecycle status, and sort order. */
+function HistoryDropdownFilters({
+  filterTag,
+  setFilterTag,
+  filterStatus,
+  setFilterStatus,
+  sortBy,
+  setSortBy,
+  tagsList,
+}: {
+  filterTag: string;
+  setFilterTag: (tag: string) => void;
+  filterStatus: "all" | AliasStatus;
+  setFilterStatus?: (status: "all" | AliasStatus) => void;
+  sortBy: "recent" | "alphabetical";
+  setSortBy: (sort: "recent" | "alphabetical") => void;
+  tagsList: string[];
+}) {
+  return (
+    <div
+      className={`grid gap-2 ${setFilterStatus ? "grid-cols-3" : "grid-cols-2"}`}
+    >
+      <Select value={filterTag} onValueChange={setFilterTag} className="flex-1">
+        <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">{t("allTags")}</SelectItem>
+          {tagsList.map((tag) => (
+            <SelectItem key={tag} value={tag}>
+              {tag}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      {setFilterStatus && (
+        <Select
+          value={filterStatus}
+          onValueChange={(value) =>
+            setFilterStatus(value as "all" | AliasStatus)
+          }
+          className="flex-1"
+        >
+          <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("allStatuses")}</SelectItem>
+            <SelectItem value="active">{t("statusActive")}</SelectItem>
+            <SelectItem value="archived">{t("statusArchived")}</SelectItem>
+            <SelectItem value="burned">{t("statusBurned")}</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
+
+      <Select
+        value={sortBy}
+        onValueChange={(value) => setSortBy(value as "recent" | "alphabetical")}
+        className="flex-1"
+      >
+        <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="recent">{t("mostRecent")}</SelectItem>
+          <SelectItem value="alphabetical">{t("az")}</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 /** Search bar and dropdown filters (tag, lifecycle status, sort order) for history. */
 function HistoryFilterBar({
   searchQuery,
@@ -311,96 +435,103 @@ function HistoryFilterBar({
 }) {
   return (
     <div className="mb-3 space-y-2">
-      <div className="relative">
-        <Input
-          type="text"
-          value={searchQuery}
-          onChange={setSearchQuery}
-          placeholder={t("searchAliases")}
-          className="w-full"
-        />
-        {searchQuery && (
-          <Button
-            onClick={() => setSearchQuery("")}
-            variant="ghost"
-            size="icon"
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground dark:hover:text-muted-foreground"
-            aria-label={t("close")}
-          >
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </Button>
-        )}
-      </div>
+      <HistorySearchInput
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+      />
+      <HistoryDropdownFilters
+        filterTag={filterTag}
+        setFilterTag={setFilterTag}
+        filterStatus={filterStatus}
+        setFilterStatus={setFilterStatus}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        tagsList={tagsList}
+      />
+    </div>
+  );
+}
 
-      <div
-        className={`grid gap-2 ${setFilterStatus ? "grid-cols-3" : "grid-cols-2"}`}
+/** Clock and star icons for the History view-mode tabs. */
+function HistoryTabIcon({ kind, filled }: { kind: "all" | "favorites"; filled?: boolean }) {
+  if (kind === "favorites") {
+    return (
+      <svg
+        className="h-3.5 w-3.5"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        viewBox="0 0 24 24"
       >
-        <Select
-          value={filterTag}
-          onValueChange={setFilterTag}
-          className="flex-1"
-        >
-          <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("allTags")}</SelectItem>
-            {tagsList.map((tag) => (
-              <SelectItem key={tag} value={tag}>
-                {tag}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      className="h-3.5 w-3.5"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+      />
+    </svg>
+  );
+}
 
-        {setFilterStatus && (
-          <Select
-            value={filterStatus}
-            onValueChange={(value) =>
-              setFilterStatus(value as "all" | AliasStatus)
-            }
-            className="flex-1"
-          >
-            <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("allStatuses")}</SelectItem>
-              <SelectItem value="active">{t("statusActive")}</SelectItem>
-              <SelectItem value="archived">{t("statusArchived")}</SelectItem>
-              <SelectItem value="burned">{t("statusBurned")}</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-
-        <Select
-          value={sortBy}
-          onValueChange={(value) =>
-            setSortBy(value as "recent" | "alphabetical")
-          }
-          className="flex-1"
-        >
-          <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="recent">{t("mostRecent")}</SelectItem>
-            <SelectItem value="alphabetical">{t("az")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+/** View mode switcher tabs between all recent aliases and starred favorites. */
+function HistoryViewModeTabs({
+  viewMode,
+  recentCount,
+  favoritesCount,
+  onSelectAll,
+  onSelectFavorites,
+}: {
+  viewMode: "all" | "favorites";
+  recentCount: number;
+  favoritesCount: number;
+  onSelectAll: () => void;
+  onSelectFavorites: () => void;
+}) {
+  return (
+    <div className="mb-2.5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      <Button
+        onClick={onSelectAll}
+        variant="ghost"
+        className={`h-9 rounded-lg px-3 text-xs font-medium transition-all ${
+          viewMode === "all"
+            ? "bg-background text-foreground shadow-sm"
+            : "text-muted-foreground hover:text-foreground dark:hover:text-foreground"
+        }`}
+      >
+        <div className="flex items-center justify-center gap-1.5">
+          <HistoryTabIcon kind="all" />
+          {t("allCount", String(recentCount))}
+        </div>
+      </Button>
+      <Button
+        onClick={onSelectFavorites}
+        variant="ghost"
+        className={`h-9 rounded-lg px-3 text-xs font-medium transition-all ${
+          viewMode === "favorites"
+            ? "bg-background text-accent shadow-sm"
+            : "text-muted-foreground hover:text-foreground dark:hover:text-foreground"
+        }`}
+      >
+        <div className="flex items-center justify-center gap-1.5">
+          <HistoryTabIcon kind="favorites" filled={viewMode === "favorites"} />
+          {t("favoritesCount", String(favoritesCount))}
+        </div>
+      </Button>
     </div>
   );
 }
@@ -504,65 +635,17 @@ export default function HistorySection({
         />
       )}
 
-      {/* View mode tabs */}
-      <div className="mb-2.5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-        <Button
-          onClick={() => setViewMode("all")}
-          variant="ghost"
-          className={`h-9 rounded-lg px-3 text-xs font-medium transition-all ${
-            viewMode === "all"
-              ? "bg-background text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground dark:hover:text-foreground"
-          }`}
-        >
-          <div className="flex items-center justify-center gap-1.5">
-            <svg
-              className="h-3.5 w-3.5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            {t("allCount", String(recentAliases.length))}
-          </div>
-        </Button>
-        <Button
-          onClick={() => {
-            setViewMode("favorites");
-            setIsSelectMode(false);
-            setSelectedAliases(new Set());
-          }}
-          variant="ghost"
-          className={`h-9 rounded-lg px-3 text-xs font-medium transition-all ${
-            viewMode === "favorites"
-              ? "bg-background text-accent shadow-sm"
-              : "text-muted-foreground hover:text-foreground dark:hover:text-foreground"
-          }`}
-        >
-          <div className="flex items-center justify-center gap-1.5">
-            <svg
-              className="h-3.5 w-3.5"
-              fill={viewMode === "favorites" ? "currentColor" : "none"}
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-              />
-            </svg>
-            {t("favoritesCount", String(favorites.length))}
-          </div>
-        </Button>
-      </div>
+      <HistoryViewModeTabs
+        viewMode={viewMode}
+        recentCount={recentAliases.length}
+        favoritesCount={favorites.length}
+        onSelectAll={() => setViewMode("all")}
+        onSelectFavorites={() => {
+          setViewMode("favorites");
+          setIsSelectMode(false);
+          setSelectedAliases(new Set());
+        }}
+      />
 
       {editingNoteAlias && canEditEntry && (
         <AliasManageDrawer
