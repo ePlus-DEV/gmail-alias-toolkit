@@ -347,7 +347,11 @@ function HistoryFilterBar({
       <div
         className={`grid gap-2 ${setFilterStatus ? "grid-cols-3" : "grid-cols-2"}`}
       >
-        <Select value={filterTag} onValueChange={setFilterTag} className="flex-1">
+        <Select
+          value={filterTag}
+          onValueChange={setFilterTag}
+          className="flex-1"
+        >
           <SelectTrigger className="min-h-9 rounded-xl bg-background py-1.5 text-xs shadow-sm">
             <SelectValue />
           </SelectTrigger>
