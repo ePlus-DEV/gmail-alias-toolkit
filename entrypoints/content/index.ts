@@ -201,9 +201,7 @@ function setInputValue(
 
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   if (options.dispatchChange) {
-    input.dispatchEvent(
-      new Event("change", { bubbles: true, composed: true }),
-    );
+    input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
   if (options.focus) {
     input.focus();
@@ -517,7 +515,10 @@ function createPopup(
     const target = e.target as Node;
     if (
       !popup.contains(target) &&
-      !(target instanceof Element && target.closest(".gmail-alias-input-icon-container"))
+      !(
+        target instanceof Element &&
+        target.closest(".gmail-alias-input-icon-container")
+      )
     ) {
       closePopup();
     }
@@ -1601,13 +1602,11 @@ function detectEmailInputs() {
   }
 
   // Clean up helpers for inputs that became hidden, disabled, or read-only
-  document
-    .querySelectorAll<EmailInputElement>("input")
-    .forEach((input) => {
-      if (input.__gmailAliasIcon && !isEligibleEmailInput(input)) {
-        input.__gmailAliasCleanup?.();
-      }
-    });
+  document.querySelectorAll<EmailInputElement>("input").forEach((input) => {
+    if (input.__gmailAliasIcon && !isEligibleEmailInput(input)) {
+      input.__gmailAliasCleanup?.();
+    }
+  });
 
   const emailInputs =
     document.querySelectorAll<EmailInputElement>(EMAIL_INPUT_SELECTOR);

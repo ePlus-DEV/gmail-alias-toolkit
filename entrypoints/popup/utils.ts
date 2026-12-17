@@ -386,7 +386,11 @@ export interface StoredAliasEntry {
 /** Merges favorite-only entries into history so starred aliases remain visible after rotation. */
 export function mergeFavoriteAliases<T extends StoredAliasEntry>(
   recentAliases: T[],
-  favoriteEntries: Array<{ email: string; timestamp?: number; addedAt?: number }>,
+  favoriteEntries: Array<{
+    email: string;
+    timestamp?: number;
+    addedAt?: number;
+  }>,
 ): T[] {
   const byEmail = new Map<string, T>();
   for (const alias of recentAliases) {

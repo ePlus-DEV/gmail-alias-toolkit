@@ -17,11 +17,7 @@ import { RadioGroup, RadioGroupItem } from "src/components/motion/radio";
 import { Tooltip } from "src/components/motion/tooltip";
 import { BouncyAccordion } from "src/components/motion/bouncy-accordion";
 import { AnimatedBadge } from "src/components/motion/animated-badge";
-import {
-  getAccountStorageKey,
-  sanitizeTag,
-  validateEmail,
-} from "../utils";
+import { getAccountStorageKey, sanitizeTag, validateEmail } from "../utils";
 import { t } from "../../../lib/i18n";
 import { APP_VERSION } from "src/version";
 import {
@@ -867,7 +863,10 @@ export default function Settings({
       if (changes[WEBSITE_RULES_KEY]) {
         getWebsiteRules().then(setWebsiteRules);
       }
-      if (changes.email_accounts && Array.isArray(changes.email_accounts.newValue)) {
+      if (
+        changes.email_accounts &&
+        Array.isArray(changes.email_accounts.newValue)
+      ) {
         setEmailAccounts(changes.email_accounts.newValue as EmailAccount[]);
       }
     };
@@ -1566,10 +1565,15 @@ export default function Settings({
                                     +{preset.tag}
                                   </span>
                                 </div>
-                                <Tooltip content={t("removePreset")} side="left">
+                                <Tooltip
+                                  content={t("removePreset")}
+                                  side="left"
+                                >
                                   <Button
                                     variant="ghost"
-                                    onClick={() => handleRemovePreset(preset.id)}
+                                    onClick={() =>
+                                      handleRemovePreset(preset.id)
+                                    }
                                     className="p-1 text-destructive hover:bg-destructive/10 rounded-full transition-colors flex-shrink-0"
                                     aria-label={t("removePreset")}
                                   >

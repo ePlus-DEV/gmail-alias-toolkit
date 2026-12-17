@@ -183,7 +183,9 @@ function App() {
             currentWindow: true,
           });
           const activeTab = tabs?.[0];
-          setActiveTabId(typeof activeTab?.id === "number" ? activeTab.id : null);
+          setActiveTabId(
+            typeof activeTab?.id === "number" ? activeTab.id : null,
+          );
           resolvedUrl = activeTab?.url || null;
           setActiveTabUrl(resolvedUrl);
         } catch {
@@ -294,7 +296,10 @@ function App() {
           setBaseEmail(activeEmail);
           setEmailAccounts(resolvedAccounts);
           setHasEmailAccounts(true);
-        } else if (result.base_email && validateEmail(result.base_email).isValid) {
+        } else if (
+          result.base_email &&
+          validateEmail(result.base_email).isValid
+        ) {
           activeEmail = result.base_email.trim();
           activeAccountEmailRef.current = activeEmail;
           setBaseEmail(activeEmail);
@@ -367,8 +372,7 @@ function App() {
     ) => {
       if (changes.app_settings) {
         const newSettings = changes.app_settings.newValue as
-          | AppSettings
-          | undefined;
+          AppSettings | undefined;
         if (newSettings) {
           setMaxRecent(newSettings.maxHistory || 20);
           setCustomPresets(newSettings.customPresets || []);
@@ -381,8 +385,7 @@ function App() {
       }
       if (changes.email_accounts) {
         const newAccounts = changes.email_accounts.newValue as
-          | EmailAccount[]
-          | undefined;
+          EmailAccount[] | undefined;
         if (newAccounts) {
           setEmailAccounts(newAccounts);
           setHasEmailAccounts(newAccounts.length > 0);
@@ -412,8 +415,7 @@ function App() {
       const favoritesKey = getAccountStorageKey(baseEmail, "favorites");
       if (changes[favoritesKey]) {
         const newFavorites = changes[favoritesKey].newValue as
-          | Favorite[]
-          | undefined;
+          Favorite[] | undefined;
         if (newFavorites && Array.isArray(newFavorites)) {
           const validFavs = filterAliasesForAccount(newFavorites, baseEmail);
           setFavoriteEntries(validFavs);
@@ -714,7 +716,8 @@ function App() {
     website?: string,
   ): Promise<boolean> => {
     const targetWebsite =
-      website || (activeTabUrl ? normalizeHostname(activeTabUrl) || undefined : undefined);
+      website ||
+      (activeTabUrl ? normalizeHostname(activeTabUrl) || undefined : undefined);
 
     try {
       await navigator.clipboard.writeText(alias);
