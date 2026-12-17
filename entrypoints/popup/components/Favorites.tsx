@@ -35,6 +35,7 @@ export default function Favorites({ baseEmail, onCopy }: FavoritesProps) {
   }, [baseEmail]);
 
   useEffect(() => {
+    /** Reloads favorites when favorites or configured accounts change in storage. */
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
     ) => {

@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "Définissez une étiquette, un compte et une réutilisation par domaine."
+  },
+  "commandGenerateAndFill": {
+    "message": "Générer et remplir un alias pour le site actuel"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "Générer et remplir l’alias du site"
+  },
+  "shortcutContextWebpage": {
+    "message": "Sur tout champ e-mail d’une page web"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "Suffixe de balise de règle"
+  },
+  "suggestRulePrompt": {
+    "message": "Enregistrer +$TAG$ comme règle pour $HOST$ ?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "Actif"
+  },
+  "statusArchived": {
+    "message": "Archivé"
+  },
+  "statusBurned": {
+    "message": "Grillé"
+  },
+  "allStatuses": {
+    "message": "Tous les statuts"
+  },
+  "copyGmailFilter": {
+    "message": "Copier le filtre Gmail"
+  },
+  "toastStatusUpdated": {
+    "message": "Statut de l’alias mis à jour"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Requête de filtre Gmail copiée"
+  },
+  "websitesTab": {
+    "message": "Sites"
+  },
+  "noSiteStatsYet": {
+    "message": "Aucune utilisation de site enregistrée"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ alias marqué(s) comme grillé(s)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "Exporter chiffré"
+  },
+  "toastEncryptedExported": {
+    "message": "Sauvegarde chiffrée exportée"
+  },
+  "passphraseActionFailed": {
+    "message": "Impossible de chiffrer la sauvegarde"
+  },
+  "incorrectPassphraseError": {
+    "message": "Phrase secrète incorrecte ou fichier corrompu"
+  },
+  "passphraseRequiredError": {
+    "message": "Veuillez saisir une phrase secrète"
+  },
+  "passphraseMismatchError": {
+    "message": "Les phrases secrètes ne correspondent pas"
+  },
+  "encryptBackupTitle": {
+    "message": "Chiffrer la sauvegarde"
+  },
+  "decryptBackupTitle": {
+    "message": "Déverrouiller la sauvegarde chiffrée"
+  },
+  "encryptBackupDescription": {
+    "message": "Protégé localement par AES-256-GCM. Conservez cette phrase pour restaurer."
+  },
+  "decryptBackupDescription": {
+    "message": "Saisissez la phrase secrète utilisée lors de l’exportation."
+  },
+  "passphrasePlaceholder": {
+    "message": "Phrase secrète"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "Confirmer la phrase secrète"
+  },
+  "unlockBackup": {
+    "message": "Déverrouiller"
   }
 }

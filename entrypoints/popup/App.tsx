@@ -12,6 +12,7 @@ import WelcomeScreen from "./components/WelcomeScreen";
 import GeneratorTabs from "./components/GeneratorTabs";
 import HistorySection from "./components/HistorySection";
 import {
+  buildGmailFilterQuery,
   getAccountStorageKey,
   filterAliasesForAccount,
   formatAliasesCsv,
@@ -21,13 +22,17 @@ import {
   mergeFavoriteAliases,
   sanitizeTag,
   validateEmail,
+  type AliasStatus,
   type RandomFormat,
   type StoredAliasEntry,
 } from "./utils";
 import {
+  getAliasesForWebsite,
   parseStoredAliases,
   saveAliasesToAccountHistory,
+  suggestRuleTagForWebsite,
   updateAliasNoteInHistory,
+  updateAliasStatusInHistory,
 } from "src/services/aliasHistoryService";
 import {
   getPreviousAliasForWebsite,
@@ -39,6 +44,7 @@ import {
   saveWebsiteRule,
   WEBSITE_RULES_KEY,
   type WebsiteRule,
+  type WebsiteRuleFormat,
   type WebsiteRuleMode,
 } from "src/services/siteRulesService";
 import { normalizeHostname } from "src/utils/hostnameNormalizer";
@@ -109,6 +115,7 @@ function App() {
   const [customPresets, setCustomPresets] = useState<Preset[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTag, setFilterTag] = useState<string>("all");
+  const [filterStatus, setFilterStatus] = useState<"all" | AliasStatus>("all");
   const [sortBy, setSortBy] = useState<"recent" | "alphabetical">("recent");
   const [viewMode, setViewMode] = useState<"all" | "favorites">("all");
   const [currentPage, setCurrentPage] = useState(1);
@@ -162,6 +169,7 @@ function App() {
     };
   }, []);
 
+  /** Applies light, dark, or system theme classes to the document root. */
   const applyTheme = useCallback((nextTheme: "light" | "dark" | "auto") => {
     const prefersDark = window.matchMedia(
       "(prefers-color-scheme: dark)",
@@ -183,7 +191,9 @@ function App() {
             currentWindow: true,
           });
           const activeTab = tabs?.[0];
-          setActiveTabId(typeof activeTab?.id === "number" ? activeTab.id : null);
+          setActiveTabId(
+            typeof activeTab?.id === "number" ? activeTab.id : null,
+          );
           resolvedUrl = activeTab?.url || null;
           setActiveTabUrl(resolvedUrl);
         } catch {
@@ -249,6 +259,7 @@ function App() {
     setFavorites(accountFavorites.map((favorite) => favorite.email));
   }, []);
 
+  /** Switches and persists the active popup color theme. */
   const handleThemeChange = useCallback(
     async (nextTheme: "light" | "dark") => {
       setTheme(nextTheme);
@@ -294,7 +305,10 @@ function App() {
           setBaseEmail(activeEmail);
           setEmailAccounts(resolvedAccounts);
           setHasEmailAccounts(true);
-        } else if (result.base_email && validateEmail(result.base_email).isValid) {
+        } else if (
+          result.base_email &&
+          validateEmail(result.base_email).isValid
+        ) {
           activeEmail = result.base_email.trim();
           activeAccountEmailRef.current = activeEmail;
           setBaseEmail(activeEmail);
@@ -345,7 +359,7 @@ function App() {
         }
 
         await loadAccountData(activeEmail);
-        await refreshSiteContext(activeEmail, undefined);
+        await refreshSiteContext(activeEmail);
 
         if (result.app_settings) {
           setMaxRecent(result.app_settings.maxHistory || 20);
@@ -367,8 +381,7 @@ function App() {
     ) => {
       if (changes.app_settings) {
         const newSettings = changes.app_settings.newValue as
-          | AppSettings
-          | undefined;
+          AppSettings | undefined;
         if (newSettings) {
           setMaxRecent(newSettings.maxHistory || 20);
           setCustomPresets(newSettings.customPresets || []);
@@ -381,8 +394,7 @@ function App() {
       }
       if (changes.email_accounts) {
         const newAccounts = changes.email_accounts.newValue as
-          | EmailAccount[]
-          | undefined;
+          EmailAccount[] | undefined;
         if (newAccounts) {
           setEmailAccounts(newAccounts);
           setHasEmailAccounts(newAccounts.length > 0);
@@ -412,8 +424,7 @@ function App() {
       const favoritesKey = getAccountStorageKey(baseEmail, "favorites");
       if (changes[favoritesKey]) {
         const newFavorites = changes[favoritesKey].newValue as
-          | Favorite[]
-          | undefined;
+          Favorite[] | undefined;
         if (newFavorites && Array.isArray(newFavorites)) {
           const validFavs = filterAliasesForAccount(newFavorites, baseEmail);
           setFavoriteEntries(validFavs);
@@ -439,7 +450,7 @@ function App() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterTag, viewMode, sortBy]);
+  }, [searchQuery, filterTag, filterStatus, viewMode, sortBy]);
 
   const tagSourceAliases = useMemo(
     () => mergeFavoriteAliases(recentAliases, favoriteEntries),
@@ -559,6 +570,8 @@ function App() {
           : "",
         ...(a.website ? { website: a.website } : {}),
         ...(a.note ? { note: a.note } : {}),
+        ...(a.status ? { status: a.status } : {}),
+        ...(a.useCount ? { useCount: a.useCount } : {}),
       }));
       downloadFile(
         `aliases-${Date.now()}.json`,
@@ -689,6 +702,34 @@ function App() {
     }
   };
 
+  /** Updates the lifecycle status (`active`, `archived`, `burned`) of a stored alias. */
+  const handleUpdateAliasStatus = async (
+    email: string,
+    status: AliasStatus,
+  ) => {
+    const updated = await updateAliasStatusInHistory(baseEmail, email, status);
+    setRecentAliases(updated);
+    if (showNotifications) {
+      showToast(t("toastStatusUpdated"));
+    }
+  };
+
+  /** Copies a Gmail search filter query (`to:(alias)`) to the clipboard. */
+  const handleCopyGmailFilter = async (email: string) => {
+    const query = buildGmailFilterQuery(email);
+    if (!query) return;
+    try {
+      await navigator.clipboard.writeText(query);
+      if (showNotifications) {
+        showToast(t("toastGmailFilterCopied"));
+      }
+    } catch {
+      if (showNotifications) {
+        showToast(t("toastCopyFailed"));
+      }
+    }
+  };
+
   /** Copies an alias to the clipboard and records it in recent history. */
   const copyToClipboard = async (email: string, website?: string) => {
     try {
@@ -714,7 +755,8 @@ function App() {
     website?: string,
   ): Promise<boolean> => {
     const targetWebsite =
-      website || (activeTabUrl ? normalizeHostname(activeTabUrl) || undefined : undefined);
+      website ||
+      (activeTabUrl ? normalizeHostname(activeTabUrl) || undefined : undefined);
 
     try {
       await navigator.clipboard.writeText(alias);
@@ -756,6 +798,7 @@ function App() {
     site: string;
     tag: string;
     mode: WebsiteRuleMode;
+    randomFormat?: WebsiteRuleFormat;
   }) => {
     const saved = await saveWebsiteRule(input);
     if (saved) {
@@ -778,9 +821,11 @@ function App() {
 
   /** Generates and copies an alias for the clicked preset tag. */
   const handlePresetClick = (tag: string) => {
-    const alias = generateAlias(baseEmail, tag);
+    const normalizedTag = sanitizeTag(tag);
+    if (!normalizedTag) return;
+    const alias = generateAlias(baseEmail, normalizedTag);
     if (alias) {
-      void copyToClipboard(alias);
+      copyToClipboard(alias);
     }
   };
 
@@ -790,7 +835,7 @@ function App() {
     if (!tag) return;
     const alias = generateAlias(baseEmail, tag);
     if (alias) {
-      void copyToClipboard(alias);
+      copyToClipboard(alias);
       setCustomTag("");
     }
   };
@@ -879,8 +924,23 @@ function App() {
     favorites,
     searchQuery,
     filterTag,
+    filterStatus,
     sortBy,
   });
+
+  const siteHistoryAliases = useMemo(
+    () =>
+      activeTabUrl ? getAliasesForWebsite(recentAliases, activeTabUrl) : [],
+    [activeTabUrl, recentAliases],
+  );
+
+  const suggestedRuleTag = useMemo(
+    () =>
+      activeTabUrl && !activeSiteRule
+        ? suggestRuleTagForWebsite(recentAliases, activeTabUrl)
+        : null,
+    [activeSiteRule, activeTabUrl, recentAliases],
+  );
 
   const canFillActiveTab = Boolean(
     activeTabId !== null && activeTabUrl && normalizeHostname(activeTabUrl),
@@ -939,6 +999,7 @@ function App() {
                   setSelectedAliases(new Set());
                   setSearchQuery("");
                   setFilterTag("all");
+                  setFilterStatus("all");
                   setCurrentPage(1);
 
                   const updated = emailAccounts.map((acc) => ({
@@ -979,6 +1040,8 @@ function App() {
                 activeUrl={activeTabUrl}
                 activeEmail={currentAccountEmailForSite}
                 previousAlias={sitePreviousAlias}
+                siteHistoryAliases={siteHistoryAliases}
+                suggestedRuleTag={suggestedRuleTag}
                 activeRule={activeSiteRule}
                 customPresets={customPresets}
                 onCopyAlias={copyToClipboard}
@@ -1020,6 +1083,8 @@ function App() {
                 setSearchQuery={setSearchQuery}
                 filterTag={filterTag}
                 setFilterTag={setFilterTag}
+                filterStatus={filterStatus}
+                setFilterStatus={setFilterStatus}
                 sortBy={sortBy}
                 setSortBy={setSortBy}
                 viewMode={viewMode}
@@ -1042,6 +1107,8 @@ function App() {
                 copyToClipboard={copyToClipboard}
                 onFillAlias={fillAliasOnActiveTab}
                 onUpdateNote={handleUpdateAliasNote}
+                onUpdateStatus={handleUpdateAliasStatus}
+                onCopyGmailFilter={handleCopyGmailFilter}
                 setQrAlias={setQrAlias}
               />
 
@@ -1089,7 +1156,9 @@ function App() {
             </p>
             <div className="flex gap-2">
               <Button
-                onClick={() => void copyToClipboard(qrAlias)}
+                onClick={() => {
+                  copyToClipboard(qrAlias);
+                }}
                 className="rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 {t("copy")}

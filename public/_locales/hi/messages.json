@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "विशिष्ट डोमेन के लिए पसंदीदा टैग, खाता और पुन: उपयोग नियम सेट करें।"
+  },
+  "commandGenerateAndFill": {
+    "message": "वर्तमान वेबसाइट के लिए उपनाम बनाएँ और भरें"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "वेबसाइट उपनाम बनाएँ और भरें"
+  },
+  "shortcutContextWebpage": {
+    "message": "किसी भी वेबपेज ईमेल फ़ील्ड पर"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "नियम टैग प्रत्यय"
+  },
+  "suggestRulePrompt": {
+    "message": "क्या $HOST$ के लिए नियम के रूप में +$TAG$ सहेजें?",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "सक्रिय"
+  },
+  "statusArchived": {
+    "message": "संग्रहीत"
+  },
+  "statusBurned": {
+    "message": "बंद किया गया"
+  },
+  "allStatuses": {
+    "message": "सभी स्थितियाँ"
+  },
+  "copyGmailFilter": {
+    "message": "Gmail फ़िल्टर कॉपी करें"
+  },
+  "toastStatusUpdated": {
+    "message": "उपनाम स्थिति अपडेट हो गई"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Gmail फ़िल्टर क्वेरी कॉपी की गई"
+  },
+  "websitesTab": {
+    "message": "वेबसाइटें"
+  },
+  "noSiteStatsYet": {
+    "message": "अभी तक कोई वेबसाइट उपयोग दर्ज नहीं हुआ"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ उपनाम बंद चिह्नित किए गए",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "एन्क्रिप्टेड निर्यात करें"
+  },
+  "toastEncryptedExported": {
+    "message": "एन्क्रिप्टेड बैकअप निर्यात हो गया"
+  },
+  "passphraseActionFailed": {
+    "message": "बैकअप एन्क्रिप्ट नहीं किया जा सका"
+  },
+  "incorrectPassphraseError": {
+    "message": "गलत पासफ़्रेज़ या ख़राब बैकअप फ़ाइल"
+  },
+  "passphraseRequiredError": {
+    "message": "कृपया पासफ़्रेज़ दर्ज करें"
+  },
+  "passphraseMismatchError": {
+    "message": "पासफ़्रेज़ मेल नहीं खाते"
+  },
+  "encryptBackupTitle": {
+    "message": "बैकअप एन्क्रिप्ट करें"
+  },
+  "decryptBackupTitle": {
+    "message": "एन्क्रिप्टेड बैकअप अनलॉक करें"
+  },
+  "encryptBackupDescription": {
+    "message": "स्थानीय रूप से AES-256-GCM से सुरक्षित। पुनर्स्थापना के लिए पासफ़्रेज़ याद रखें।"
+  },
+  "decryptBackupDescription": {
+    "message": "इस एन्क्रिप्टेड बैकअप को निर्यात करते समय उपयोग किया गया पासफ़्रेज़ दर्ज करें।"
+  },
+  "passphrasePlaceholder": {
+    "message": "पासफ़्रेज़"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "पासफ़्रेज़ की पुष्टि करें"
+  },
+  "unlockBackup": {
+    "message": "अनलॉक करें"
   }
 }

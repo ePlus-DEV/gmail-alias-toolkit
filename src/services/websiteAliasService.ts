@@ -2,6 +2,7 @@ import { normalizeHostname } from "../utils/hostnameNormalizer";
 import { getWebsiteRuleForUrl } from "./siteRulesService";
 import {
   generateAlias,
+  generateRandomString,
   generateSecureAlphanumeric,
   getAccountStorageKey,
   isAliasForAccount,
@@ -104,6 +105,9 @@ export async function generateSuggestionsForWebsite(
 
   if (rule) {
     if (rule.mode === "new") {
+      if (rule.randomFormat && rule.randomFormat !== "tag") {
+        appendSuggestion(generateRandomString(rule.randomFormat));
+      }
       appendSuggestion(`${rule.tag}-${generateSecureAlphanumeric(4)}`);
       if (count > 0) {
         appendSuggestion(`${rule.tag}${String(count + 1).padStart(3, "0")}`);

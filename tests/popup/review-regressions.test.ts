@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildGmailFilterQuery,
   filterAliases,
   formatAliasesCsv,
   generateDotVariations,
+  generateRandomAliases,
   isGmailDomain,
   mergeFavoriteAliases,
   resolveActiveAccountEmail,
@@ -116,6 +118,14 @@ describe("PR review regressions", () => {
   it("sanitizes custom tags safely", () => {
     expect(sanitizeTag("  My Shop @2026  ")).toBe("My-Shop-2026");
     expect(sanitizeTag("---")).toBe("");
+    expect(sanitizeTag("..v1..2..")).toBe("v1.2");
+    expect(sanitizeTag("a\x00b\x1fc")).toBe("abc");
+  });
+
+  it("deduplicates non-timestamp random alias batches", () => {
+    const aliases = generateRandomAliases("user@gmail.com", "alphanumeric", 15);
+    expect(aliases).toHaveLength(15);
+    expect(new Set(aliases).size).toBe(15);
   });
 
   it("keeps starred aliases visible after recent history rotates", () => {
@@ -153,6 +163,37 @@ describe("PR review regressions", () => {
     expect(csv).toContain("Email,Created At,Website,Note");
     expect(csv).toContain(
       '"user+""test""@gmail.com","","github","Quote ""here"""',
+    );
+  });
+
+  it("filters by lifecycle status and formats Gmail filter queries", () => {
+    const aliases = [
+      { email: "user+active@gmail.com", timestamp: 3000 },
+      {
+        email: "user+promo@gmail.com",
+        timestamp: 2000,
+        status: "burned" as const,
+      },
+      {
+        email: "user+old@gmail.com",
+        timestamp: 1000,
+        status: "archived" as const,
+      },
+    ];
+
+    expect(
+      filterAliases(aliases, {
+        viewMode: "all",
+        favorites: [],
+        searchQuery: "",
+        filterTag: "all",
+        filterStatus: "burned",
+        sortBy: "recent",
+      }).map((item) => item.email),
+    ).toEqual(["user+promo@gmail.com"]);
+
+    expect(buildGmailFilterQuery(" user+promo@gmail.com ")).toBe(
+      "to:(user+promo@gmail.com)",
     );
   });
 });

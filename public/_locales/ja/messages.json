@@ -928,5 +928,102 @@
   },
   "websiteRulesDescription": {
     "message": "ドメインごとに優先タグ・アカウント・再利用設定を指定します。"
+  },
+  "commandGenerateAndFill": {
+    "message": "現在のサイト用のエイリアスを生成して入力"
+  },
+  "shortcutCommandGenerateFill": {
+    "message": "サイト用エイリアスを生成して入力"
+  },
+  "shortcutContextWebpage": {
+    "message": "任意のWebページのメール欄"
+  },
+  "ruleFormatTagSuffix": {
+    "message": "ルールタグの接尾辞"
+  },
+  "suggestRulePrompt": {
+    "message": "$HOST$ のルールとして +$TAG$ を保存しますか？",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusActive": {
+    "message": "有効"
+  },
+  "statusArchived": {
+    "message": "アーカイブ"
+  },
+  "statusBurned": {
+    "message": "停止済み"
+  },
+  "allStatuses": {
+    "message": "すべての状態"
+  },
+  "copyGmailFilter": {
+    "message": "Gmailフィルタをコピー"
+  },
+  "toastStatusUpdated": {
+    "message": "エイリアスの状態を更新しました"
+  },
+  "toastGmailFilterCopied": {
+    "message": "Gmailフィルタ検索式をコピーしました"
+  },
+  "websitesTab": {
+    "message": "サイト"
+  },
+  "noSiteStatsYet": {
+    "message": "サイトの記録はまだありません"
+  },
+  "burnedAliasesSummary": {
+    "message": "$COUNT$ 件のエイリアスが停止済みです",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "exportEncrypted": {
+    "message": "暗号化してエクスポート"
+  },
+  "toastEncryptedExported": {
+    "message": "暗号化バックアップをエクスポートしました"
+  },
+  "passphraseActionFailed": {
+    "message": "バックアップを暗号化できませんでした"
+  },
+  "incorrectPassphraseError": {
+    "message": "パスフレーズが正しくないかファイルが破損しています"
+  },
+  "passphraseRequiredError": {
+    "message": "パスフレーズを入力してください"
+  },
+  "passphraseMismatchError": {
+    "message": "パスフレーズが一致しません"
+  },
+  "encryptBackupTitle": {
+    "message": "バックアップを暗号化"
+  },
+  "decryptBackupTitle": {
+    "message": "暗号化バックアップを解除"
+  },
+  "encryptBackupDescription": {
+    "message": "ローカルで AES-256-GCM 暗号化されます。復元のために忘れないでください。"
+  },
+  "decryptBackupDescription": {
+    "message": "この暗号化バックアップを作成したときのパスフレーズを入力してください。"
+  },
+  "passphrasePlaceholder": {
+    "message": "パスフレーズ"
+  },
+  "confirmPassphrasePlaceholder": {
+    "message": "パスフレーズ（確認）"
+  },
+  "unlockBackup": {
+    "message": "解除"
   }
 }

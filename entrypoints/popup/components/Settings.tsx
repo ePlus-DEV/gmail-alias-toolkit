@@ -1,6 +1,6 @@
 // skipcq: JS-0415 - Settings sections keep related controls inline for readability in a constrained popup.
 import { useState, useEffect, useCallback, useRef } from "react";
-import { CircleHelp, Globe, Trash2 } from "lucide-react";
+import { CircleHelp, Globe, Lock, Trash2 } from "lucide-react";
 import Toggle from "./Toggle";
 import Button from "./Button";
 import Input from "./Input";
@@ -17,11 +17,7 @@ import { RadioGroup, RadioGroupItem } from "src/components/motion/radio";
 import { Tooltip } from "src/components/motion/tooltip";
 import { BouncyAccordion } from "src/components/motion/bouncy-accordion";
 import { AnimatedBadge } from "src/components/motion/animated-badge";
-import {
-  getAccountStorageKey,
-  sanitizeTag,
-  validateEmail,
-} from "../utils";
+import { getAccountStorageKey, sanitizeTag, validateEmail } from "../utils";
 import { t } from "../../../lib/i18n";
 import { APP_VERSION } from "src/version";
 import {
@@ -36,6 +32,7 @@ import {
   saveWebsiteRule,
   WEBSITE_RULES_KEY,
   type WebsiteRule,
+  type WebsiteRuleFormat,
   type WebsiteRuleMode,
 } from "src/services/siteRulesService";
 import {
@@ -49,6 +46,12 @@ import {
   type EmailAccount,
   type ParsedBackup,
 } from "src/services/backupService";
+import {
+  decryptBackupEnvelope,
+  encryptBackupPayload,
+  parseEncryptedBackupText,
+  type EncryptedBackupEnvelope,
+} from "src/services/encryptedBackupService";
 import {
   CHANGELOG,
   type ChangelogChange,
@@ -247,8 +250,214 @@ interface WebsiteRulesPanelProps {
     tag: string;
     accountEmail?: string;
     mode: WebsiteRuleMode;
+    randomFormat?: WebsiteRuleFormat;
   }) => Promise<void>;
   onDeleteRule: (site: string) => Promise<void>;
+}
+
+interface WebsiteRuleFormProps {
+  siteInput: string;
+  tagInput: string;
+  accountEmail: string;
+  mode: WebsiteRuleMode;
+  randomFormat: WebsiteRuleFormat;
+  validSite: string | null;
+  validTag: string;
+  accounts: EmailAccount[];
+  onSiteChange: (value: string) => void;
+  onTagChange: (value: string) => void;
+  onAccountChange: (value: string) => void;
+  onModeChange: (value: WebsiteRuleMode) => void;
+  onFormatChange: (value: WebsiteRuleFormat) => void;
+  onSubmit: () => void;
+}
+
+/** Account selector dropdown for configuring a website rule's target account. */
+function WebsiteRuleAccountSelect({
+  accountEmail,
+  accounts,
+  onAccountChange,
+}: {
+  accountEmail: string;
+  accounts: EmailAccount[];
+  onAccountChange: (value: string) => void;
+}) {
+  return (
+    <Select value={accountEmail} onValueChange={onAccountChange}>
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__active__">{t("ruleActiveAccount")}</SelectItem>
+        {accounts.map((acc) => (
+          <SelectItem key={acc.id} value={acc.email}>
+            {acc.label ? `${acc.label} (${acc.email})` : acc.email}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Reuse mode selector dropdown for a website alias rule. */
+function WebsiteRuleModeSelect({
+  mode,
+  onModeChange,
+}: {
+  mode: WebsiteRuleMode;
+  onModeChange: (value: WebsiteRuleMode) => void;
+}) {
+  return (
+    <Select
+      value={mode}
+      onValueChange={(value) => onModeChange(value as WebsiteRuleMode)}
+    >
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="reuse">{t("ruleModeReuse")}</SelectItem>
+        <SelectItem value="new">{t("ruleModeNew")}</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Alias format selector used when a website rule always generates new aliases. */
+function WebsiteRuleFormatSelect({
+  randomFormat,
+  onFormatChange,
+}: {
+  randomFormat: WebsiteRuleFormat;
+  onFormatChange: (value: WebsiteRuleFormat) => void;
+}) {
+  return (
+    <Select
+      value={randomFormat}
+      onValueChange={(value) => onFormatChange(value as WebsiteRuleFormat)}
+    >
+      <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="tag">{t("ruleFormatTagSuffix")}</SelectItem>
+        <SelectItem value="private-mail">{t("privateMailFormat")}</SelectItem>
+        <SelectItem value="words">{t("randomWordsFormat")}</SelectItem>
+        <SelectItem value="alphanumeric">
+          {t("randomCharactersFormat")}
+        </SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Form controls for adding or updating a website alias rule. */
+function WebsiteRuleForm({
+  siteInput,
+  tagInput,
+  accountEmail,
+  mode,
+  randomFormat,
+  validSite,
+  validTag,
+  accounts,
+  onSiteChange,
+  onTagChange,
+  onAccountChange,
+  onModeChange,
+  onFormatChange,
+  onSubmit,
+}: WebsiteRuleFormProps) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <Input
+          type="text"
+          value={siteInput}
+          onChange={onSiteChange}
+          placeholder={t("ruleSitePlaceholder")}
+          className="min-w-0"
+        />
+        <Input
+          type="text"
+          value={tagInput}
+          onChange={onTagChange}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              onSubmit();
+            }
+          }}
+          placeholder={t("tag")}
+          className="min-w-0"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <WebsiteRuleAccountSelect
+          accountEmail={accountEmail}
+          accounts={accounts}
+          onAccountChange={onAccountChange}
+        />
+        <WebsiteRuleModeSelect mode={mode} onModeChange={onModeChange} />
+      </div>
+
+      {mode === "new" && (
+        <WebsiteRuleFormatSelect
+          randomFormat={randomFormat}
+          onFormatChange={onFormatChange}
+        />
+      )}
+
+      <Button
+        variant="ghost"
+        onClick={onSubmit}
+        disabled={!validSite || !validTag}
+        size="sm"
+        fullWidth
+        className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground"
+      >
+        {t("addSiteRule")}
+      </Button>
+    </div>
+  );
+}
+
+interface WebsiteRuleRowProps {
+  rule: WebsiteRule;
+  onDeleteRule: (site: string) => Promise<void>;
+}
+
+/** Single saved website alias rule row with delete action. */
+function WebsiteRuleRow({ rule, onDeleteRule }: WebsiteRuleRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/45 px-3 py-2">
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="truncate font-semibold text-foreground">
+            {rule.site}
+          </span>
+          <span className="shrink-0 font-mono text-primary">+{rule.tag}</span>
+        </div>
+        <div className="truncate text-[10px] text-muted-foreground">
+          {rule.accountEmail || t("ruleActiveAccount")} ·{" "}
+          {rule.mode === "new" ? t("ruleModeNew") : t("ruleModeReuse")}
+        </div>
+      </div>
+      <Tooltip content={t("deleteSiteRule")} side="left">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => {
+            onDeleteRule(rule.site);
+          }}
+          className="h-7 w-7 shrink-0 rounded-full text-destructive hover:bg-destructive/10"
+          aria-label={`${t("deleteSiteRule")}: ${rule.site}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      </Tooltip>
+    </div>
+  );
 }
 
 /** Manages per-website tag, account, and reuse rules inside Settings. */
@@ -262,6 +471,7 @@ function WebsiteRulesPanel({
   const [tagInput, setTagInput] = useState("");
   const [accountEmail, setAccountEmail] = useState("__active__");
   const [mode, setMode] = useState<WebsiteRuleMode>("reuse");
+  const [randomFormat, setRandomFormat] = useState<WebsiteRuleFormat>("tag");
 
   const validSite = extractRuleSiteKey(siteInput);
   const validTag = sanitizeTag(tagInput);
@@ -274,11 +484,13 @@ function WebsiteRulesPanel({
       tag: validTag,
       accountEmail: accountEmail === "__active__" ? undefined : accountEmail,
       mode,
+      ...(mode === "new" && randomFormat !== "tag" ? { randomFormat } : {}),
     });
     setSiteInput("");
     setTagInput("");
     setAccountEmail("__active__");
     setMode("reuse");
+    setRandomFormat("tag");
   };
 
   return (
@@ -287,65 +499,22 @@ function WebsiteRulesPanel({
         {t("websiteRulesDescription")}
       </p>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          type="text"
-          value={siteInput}
-          onChange={setSiteInput}
-          placeholder={t("ruleSitePlaceholder")}
-          className="min-w-0"
-        />
-        <Input
-          type="text"
-          value={tagInput}
-          onChange={setTagInput}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void handleSubmit();
-          }}
-          placeholder={t("tag")}
-          className="min-w-0"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Select value={accountEmail} onValueChange={setAccountEmail}>
-          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__active__">{t("ruleActiveAccount")}</SelectItem>
-            {accounts.map((acc) => (
-              <SelectItem key={acc.id} value={acc.email}>
-                {acc.label ? `${acc.label} (${acc.email})` : acc.email}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={mode}
-          onValueChange={(value) => setMode(value as WebsiteRuleMode)}
-        >
-          <SelectTrigger className="min-h-9 rounded-xl bg-background text-xs shadow-sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="reuse">{t("ruleModeReuse")}</SelectItem>
-            <SelectItem value="new">{t("ruleModeNew")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Button
-        variant="ghost"
-        onClick={handleSubmit}
-        disabled={!validSite || !validTag}
-        size="sm"
-        fullWidth
-        className="rounded-xl bg-primary/10 text-primary hover:bg-primary/15 disabled:bg-muted disabled:text-muted-foreground"
-      >
-        {t("addSiteRule")}
-      </Button>
+      <WebsiteRuleForm
+        siteInput={siteInput}
+        tagInput={tagInput}
+        accountEmail={accountEmail}
+        mode={mode}
+        randomFormat={randomFormat}
+        validSite={validSite}
+        validTag={validTag}
+        accounts={accounts}
+        onSiteChange={setSiteInput}
+        onTagChange={setTagInput}
+        onAccountChange={setAccountEmail}
+        onModeChange={setMode}
+        onFormatChange={setRandomFormat}
+        onSubmit={handleSubmit}
+      />
 
       {rules.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-3 py-3 text-center text-xs text-muted-foreground">
@@ -354,36 +523,11 @@ function WebsiteRulesPanel({
       ) : (
         <div className="max-h-36 space-y-1.5 overflow-y-auto border-t border-border pt-2.5">
           {rules.map((rule) => (
-            <div
+            <WebsiteRuleRow
               key={rule.site}
-              className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/45 px-3 py-2"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-xs">
-                  <span className="truncate font-semibold text-foreground">
-                    {rule.site}
-                  </span>
-                  <span className="shrink-0 font-mono text-primary">
-                    +{rule.tag}
-                  </span>
-                </div>
-                <div className="truncate text-[10px] text-muted-foreground">
-                  {rule.accountEmail || t("ruleActiveAccount")} ·{" "}
-                  {rule.mode === "new" ? t("ruleModeNew") : t("ruleModeReuse")}
-                </div>
-              </div>
-              <Tooltip content={t("deleteSiteRule")} side="left">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => void onDeleteRule(rule.site)}
-                  className="h-7 w-7 shrink-0 rounded-full text-destructive hover:bg-destructive/10"
-                  aria-label={`${t("deleteSiteRule")}: ${rule.site}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </Tooltip>
-            </div>
+              rule={rule}
+              onDeleteRule={onDeleteRule}
+            />
           ))}
         </div>
       )}
@@ -708,7 +852,7 @@ function changeBadgeStatus(type: ChangelogChange["type"]) {
 
 /** Opens the public user guide from Settings. */
 function handleOpenUserGuide() {
-  void openUserGuide().catch((error) => {
+  openUserGuide().catch((error) => {
     console.error("Failed to open the Gmail Alias Toolkit user guide.", error);
   });
 }
@@ -742,7 +886,14 @@ export default function Settings({
     null,
   );
   const [pendingBackup, setPendingBackup] = useState<ParsedBackup | null>(null);
+  const [passphraseMode, setPassphraseMode] = useState<
+    "encrypt" | "decrypt" | null
+  >(null);
+  const [pendingEncryptedEnvelope, setPendingEncryptedEnvelope] =
+    useState<EncryptedBackupEnvelope | null>(null);
+  const [passphraseError, setPassphraseError] = useState<string | null>(null);
 
+  /** Displays a temporary notification toast inside the settings modal. */
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -762,6 +913,7 @@ export default function Settings({
     };
   }, []);
 
+  /** Prompts the user for confirmation before executing destructive settings changes. */
   const askForConfirmation = useCallback(
     (request: Omit<ConfirmationRequest, "resolve">) =>
       new Promise<boolean>((resolve) => {
@@ -770,6 +922,7 @@ export default function Settings({
     [],
   );
 
+  /** Resolves the active confirmation dialog and closes it. */
   const closeConfirmation = useCallback((confirmed: boolean) => {
     setConfirmation((current) => {
       current?.resolve(confirmed);
@@ -846,8 +999,8 @@ export default function Settings({
 
   useEffect(() => {
     if (isOpen) {
-      void loadSettings();
-      void loadAccounts();
+      loadSettings();
+      loadAccounts();
     } else {
       setEditingAccountId(null);
       setShowAddAccount(false);
@@ -856,36 +1009,49 @@ export default function Settings({
   }, [isOpen, loadAccounts, loadSettings]);
 
   useEffect(() => {
+    /** Syncs website rules and accounts when storage changes while Settings is open. */
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown }>,
     ) => {
       if (changes[WEBSITE_RULES_KEY]) {
-        void getWebsiteRules().then(setWebsiteRules);
+        getWebsiteRules().then(setWebsiteRules);
       }
-      if (changes.email_accounts && Array.isArray(changes.email_accounts.newValue)) {
+      if (
+        changes.email_accounts &&
+        Array.isArray(changes.email_accounts.newValue)
+      ) {
         setEmailAccounts(changes.email_accounts.newValue as EmailAccount[]);
       }
     };
     browser.storage.onChanged.addListener(handleStorageChange);
-    return () => browser.storage.onChanged.removeListener(handleStorageChange);
+    return () => {
+      browser.storage.onChanged.removeListener(handleStorageChange);
+    };
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     /** Closes any active settings sub-dialog on Escape before the modal closes. */
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (confirmation) {
         e.stopPropagation();
         closeConfirmation(false);
+      } else if (passphraseMode) {
+        e.stopPropagation();
+        setPassphraseMode(null);
+        setPendingEncryptedEnvelope(null);
+        setPassphraseError(null);
       } else if (pendingBackup) {
         e.stopPropagation();
         setPendingBackup(null);
       }
     };
     globalThis.addEventListener("keydown", handleEsc, true);
-    return () => globalThis.removeEventListener("keydown", handleEsc, true);
-  }, [closeConfirmation, confirmation, isOpen, pendingBackup]);
+    return () => {
+      globalThis.removeEventListener("keydown", handleEsc, true);
+    };
+  }, [closeConfirmation, confirmation, isOpen, passphraseMode, pendingBackup]);
 
   /** Persists settings to extension storage and updates local state. */
   const saveSettings = async (newSettings: AppSettings) => {
@@ -910,7 +1076,7 @@ export default function Settings({
       customPresets: [...settings.customPresets, newPreset],
     };
 
-    void saveSettings(updatedSettings);
+    saveSettings(updatedSettings);
     setNewPresetLabel("");
     setNewPresetTag("");
     showToast(t("toastPresetAdded"));
@@ -922,7 +1088,7 @@ export default function Settings({
       ...settings,
       customPresets: settings.customPresets.filter((p) => p.id !== id),
     };
-    void saveSettings(updatedSettings);
+    saveSettings(updatedSettings);
     showToast(t("toastPresetRemoved"));
   };
 
@@ -940,7 +1106,14 @@ export default function Settings({
     showToast(t("toastSettingsExported"));
   };
 
-  /** Prompts for a JSON backup or legacy settings file and opens the import preview dialog. */
+  /** Opens the passphrase dialog to download an AES-GCM encrypted backup file. */
+  const handleOpenEncryptedExport = () => {
+    setPassphraseError(null);
+    setPendingEncryptedEnvelope(null);
+    setPassphraseMode("encrypt");
+  };
+
+  /** Prompts for a JSON or encrypted backup file and opens passphrase or preview dialog. */
   const handleImportSettings = () => {
     const input = document.createElement("input");
     input.type = "file";
@@ -951,6 +1124,13 @@ export default function Settings({
 
       try {
         const text = await file.text();
+        const encrypted = parseEncryptedBackupText(text);
+        if (encrypted) {
+          setPendingEncryptedEnvelope(encrypted);
+          setPassphraseError(null);
+          setPassphraseMode("decrypt");
+          return;
+        }
         const parsed = parseBackupFile(text);
         setPendingBackup(parsed);
       } catch {
@@ -958,6 +1138,45 @@ export default function Settings({
       }
     };
     input.click();
+  };
+
+  /** Encrypts the current backup or decrypts a staged encrypted backup with the entered passphrase. */
+  const handlePassphraseSubmit = async (passphrase: string) => {
+    setPassphraseError(null);
+    if (passphraseMode === "encrypt") {
+      try {
+        const backup = await exportFullBackup();
+        const envelope = await encryptBackupPayload(backup, passphrase);
+        const dataBlob = new Blob([JSON.stringify(envelope, null, 2)], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `gmail-alias-backup-encrypted-${new Date().toISOString().slice(0, 10)}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        setPassphraseMode(null);
+        showToast(t("toastEncryptedExported"));
+      } catch {
+        setPassphraseError(t("passphraseActionFailed"));
+      }
+      return;
+    }
+
+    if (passphraseMode === "decrypt" && pendingEncryptedEnvelope) {
+      try {
+        const parsed = await decryptBackupEnvelope(
+          pendingEncryptedEnvelope,
+          passphrase,
+        );
+        setPassphraseMode(null);
+        setPendingEncryptedEnvelope(null);
+        setPendingBackup(parsed);
+      } catch {
+        setPassphraseError(t("incorrectPassphraseError"));
+      }
+    }
   };
 
   /** Applies the staged backup import in merge or replace mode. */
@@ -1561,10 +1780,15 @@ export default function Settings({
                                     +{preset.tag}
                                   </span>
                                 </div>
-                                <Tooltip content={t("removePreset")} side="left">
+                                <Tooltip
+                                  content={t("removePreset")}
+                                  side="left"
+                                >
                                   <Button
                                     variant="ghost"
-                                    onClick={() => handleRemovePreset(preset.id)}
+                                    onClick={() =>
+                                      handleRemovePreset(preset.id)
+                                    }
                                     className="p-1 text-destructive hover:bg-destructive/10 rounded-full transition-colors flex-shrink-0"
                                     aria-label={t("removePreset")}
                                   >
@@ -1662,6 +1886,23 @@ export default function Settings({
                             </Button>
                           </Tooltip>
                         </div>
+                        <Tooltip
+                          content={t("exportEncrypted")}
+                          side="top"
+                          wrapperClassName="w-full"
+                        >
+                          <Button
+                            onClick={handleOpenEncryptedExport}
+                            variant="secondary"
+                            size="sm"
+                            fullWidth
+                            className="gap-1.5 border-border bg-background text-foreground shadow-sm hover:bg-muted/70"
+                            aria-label={t("exportEncrypted")}
+                          >
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            {t("exportEncrypted")}
+                          </Button>
+                        </Tooltip>
                         <Tooltip
                           content={t("resetSettings")}
                           side="bottom"
@@ -1897,12 +2138,29 @@ export default function Settings({
         </div>
       )}
 
+      {passphraseMode && (
+        <PassphraseDialog
+          mode={passphraseMode}
+          error={passphraseError}
+          onCancel={() => {
+            setPassphraseMode(null);
+            setPendingEncryptedEnvelope(null);
+            setPassphraseError(null);
+          }}
+          onSubmit={handlePassphraseSubmit}
+        />
+      )}
+
       {pendingBackup && (
         <ImportPreviewDialog
           backup={pendingBackup}
           onCancel={() => setPendingBackup(null)}
-          onMerge={() => void handleConfirmImport("merge")}
-          onReplace={() => void handleConfirmImport("replace")}
+          onMerge={() => {
+            handleConfirmImport("merge");
+          }}
+          onReplace={() => {
+            handleConfirmImport("replace");
+          }}
         />
       )}
 
@@ -1917,11 +2175,194 @@ export default function Settings({
   );
 }
 
+/** Prompts for a passphrase to encrypt an exported backup or unlock an encrypted import. */
+function PassphraseDialog({
+  mode,
+  error,
+  onCancel,
+  onSubmit,
+}: {
+  mode: "encrypt" | "decrypt";
+  error: string | null;
+  onCancel: () => void;
+  onSubmit: (passphrase: string) => Promise<void>;
+}) {
+  const [passphrase, setPassphrase] = useState("");
+  const [confirmPassphrase, setConfirmPassphrase] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Validates the passphrase inputs and invokes the parent encryption/decryption handler. */
+  const handleConfirm = async () => {
+    setLocalError(null);
+    if (!passphrase) {
+      setLocalError(t("passphraseRequiredError"));
+      return;
+    }
+    if (mode === "encrypt" && passphrase !== confirmPassphrase) {
+      setLocalError(t("passphraseMismatchError"));
+      return;
+    }
+    setBusy(true);
+    try {
+      await onSubmit(passphrase);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const displayError = localError || error;
+
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black bg-opacity-40 p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-4 shadow-xl">
+        <h3 className="text-sm font-bold text-foreground">
+          {mode === "encrypt"
+            ? t("encryptBackupTitle")
+            : t("decryptBackupTitle")}
+        </h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {mode === "encrypt"
+            ? t("encryptBackupDescription")
+            : t("decryptBackupDescription")}
+        </p>
+
+        <div className="mt-3 space-y-2">
+          <Input
+            type="password"
+            value={passphrase}
+            onChange={(value) => {
+              setPassphrase(value);
+              setLocalError(null);
+            }}
+            placeholder={t("passphrasePlaceholder")}
+            className="w-full"
+          />
+          {mode === "encrypt" && (
+            <Input
+              type="password"
+              value={confirmPassphrase}
+              onChange={(value) => {
+                setConfirmPassphrase(value);
+                setLocalError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  handleConfirm();
+                }
+              }}
+              placeholder={t("confirmPassphrasePlaceholder")}
+              className="w-full"
+            />
+          )}
+          {displayError && (
+            <p className="text-xs text-destructive">{displayError}</p>
+          )}
+        </div>
+
+        <div className="mt-4 flex justify-end gap-2">
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={onCancel}
+            className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            type="button"
+            disabled={busy}
+            onClick={handleConfirm}
+            className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
+          >
+            {mode === "encrypt" ? t("exportEncrypted") : t("unlockBackup")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface ImportPreviewDialogProps {
   backup: ParsedBackup;
   onCancel: () => void;
   onMerge: () => void;
   onReplace: () => void;
+}
+
+/** Renders item count summary rows for a parsed backup preview. */
+function ImportSummaryGrid({ summary }: { summary: ParsedBackup["summary"] }) {
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/50 p-2.5 text-xs">
+      <div>
+        {t("accounts")}:{" "}
+        <strong className="text-foreground">{summary.accountsCount}</strong>
+      </div>
+      <div>
+        {t("customPresets")}:{" "}
+        <strong className="text-foreground">{summary.presetsCount}</strong>
+      </div>
+      <div>
+        {t("recentAliases")}:{" "}
+        <strong className="text-foreground">{summary.aliasesCount}</strong>
+      </div>
+      <div>
+        {t("favorites")}:{" "}
+        <strong className="text-foreground">{summary.favoritesCount}</strong>
+      </div>
+      <div>
+        {t("websiteRules")}:{" "}
+        <strong className="text-foreground">{summary.siteRulesCount}</strong>
+      </div>
+      <div>
+        {t("inlineDisabledSites")}:{" "}
+        <strong className="text-foreground">
+          {summary.disabledSitesCount}
+        </strong>
+      </div>
+    </div>
+  );
+}
+
+/** Action buttons for cancelling, replacing, or merging a pending backup import. */
+function ImportPreviewActions({
+  onCancel,
+  onReplace,
+  onMerge,
+}: {
+  onCancel: () => void;
+  onReplace: () => void;
+  onMerge: () => void;
+}) {
+  return (
+    <div className="mt-4 flex flex-wrap justify-end gap-2">
+      <Button
+        variant="ghost"
+        type="button"
+        onClick={onCancel}
+        className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
+      >
+        {t("cancel")}
+      </Button>
+      <Button
+        variant="ghost"
+        type="button"
+        onClick={onReplace}
+        className="rounded-full bg-destructive/15 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/25"
+      >
+        {t("importReplace")}
+      </Button>
+      <Button
+        variant="primary"
+        type="button"
+        onClick={onMerge}
+        className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
+      >
+        {t("importMerge")}
+      </Button>
+    </div>
+  );
 }
 
 /** Shows a summary of parsed backup contents and asks whether to merge or replace existing data. */
@@ -1945,65 +2386,13 @@ function ImportPreviewDialog({
             : t("importPreviewFullNote")}
         </p>
 
-        <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted/50 p-2.5 text-xs">
-          <div>
-            {t("accounts")}:{" "}
-            <strong className="text-foreground">{summary.accountsCount}</strong>
-          </div>
-          <div>
-            {t("customPresets")}:{" "}
-            <strong className="text-foreground">{summary.presetsCount}</strong>
-          </div>
-          <div>
-            {t("recentAliases")}:{" "}
-            <strong className="text-foreground">{summary.aliasesCount}</strong>
-          </div>
-          <div>
-            {t("favorites")}:{" "}
-            <strong className="text-foreground">
-              {summary.favoritesCount}
-            </strong>
-          </div>
-          <div>
-            {t("websiteRules")}:{" "}
-            <strong className="text-foreground">
-              {summary.siteRulesCount}
-            </strong>
-          </div>
-          <div>
-            {t("inlineDisabledSites")}:{" "}
-            <strong className="text-foreground">
-              {summary.disabledSitesCount}
-            </strong>
-          </div>
-        </div>
+        <ImportSummaryGrid summary={summary} />
 
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={onCancel}
-            className="rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-foreground"
-          >
-            {t("cancel")}
-          </Button>
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={onReplace}
-            className="rounded-full bg-destructive/15 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/25"
-          >
-            {t("importReplace")}
-          </Button>
-          <Button
-            variant="primary"
-            type="button"
-            onClick={onMerge}
-            className="rounded-full px-3.5 py-1.5 text-xs font-semibold"
-          >
-            {t("importMerge")}
-          </Button>
-        </div>
+        <ImportPreviewActions
+          onCancel={onCancel}
+          onReplace={onReplace}
+          onMerge={onMerge}
+        />
       </div>
     </div>
   );

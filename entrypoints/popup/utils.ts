@@ -90,31 +90,51 @@ export function filterAliasesForAccount<T extends { email: string }>(
   );
 }
 
+// Unquoted local parts, including Unicode letters and common plus-tag punctuation.
+const localPartPattern =
+  /^[\p{L}\p{M}\p{N}!#$%&'*+/=?^_`{|}~-]+(?:\.[\p{L}\p{M}\p{N}!#$%&'*+/=?^_`{|}~-]+)*$/u;
+const domainLabelPattern =
+  /^[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}-]{0,61}[\p{L}\p{N}\p{M}])?$/u;
+
 /** Normalizes a custom plus-tag by converting whitespace to hyphens and stripping invalid characters. */
 export function sanitizeTag(rawTag: string): string {
   return rawTag
     .trim()
     .replace(/\s+/g, "-")
-    .replace(/["<>()[\]\\,;:@\u0000-\u001f\u007f]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}!#$%&'*+/=?^_`{|}~.-]/gu, "")
+    .replace(/\.{2,}/g, ".")
     .replace(/-{2,}/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/^[.-]+|[.-]+$/g, "");
 }
 
-/** Creates a plus-addressed alias (user+tag@domain), or null if the base email is malformed. */
-export function generateAlias(baseEmail: string, tag: string): string | null {
-  const parts = baseEmail.trim().split("@");
-  if (parts.length !== 2) return null;
+/** Keep account validation and alias generation consistent without checking DNS. */
+function parseMailbox(email: string) {
+  const at = email.indexOf("@");
+  if (at <= 0 || at !== email.lastIndexOf("@")) return null;
+  const username = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (domain.length > 253 || !localPartPattern.test(username)) return null;
+  const labels = domain.split(".");
+  if (
+    labels.length < 2 ||
+    !labels.every((label) => domainLabelPattern.test(label))
+  )
+    return null;
+  return { username, domain };
+}
 
-  const [username, domain] = parts;
-  if (!username || !domain) return null;
-  return `${username}+${tag}@${domain}`;
+/** Creates a plus-addressed alias, or null for a malformed account or tag. */
+export function generateAlias(baseEmail: string, tag: string): string | null {
+  const normalizedTag = tag.trim();
+  if (!localPartPattern.test(normalizedTag)) return null;
+  const mailbox = parseMailbox(baseEmail.trim());
+  return mailbox
+    ? `${mailbox.username}+${normalizedTag}@${mailbox.domain}`
+    : null;
 }
 
 export type RandomFormat =
-  | "private-mail"
-  | "alphanumeric"
-  | "words"
-  | "timestamp";
+  "private-mail" | "alphanumeric" | "words" | "timestamp";
 
 /**
  * Returns a cryptographically secure integer in the range [0, maxExclusive).
@@ -213,6 +233,49 @@ export function generateRandomString(format: RandomFormat, index = 0): string {
   return generateSecureAlphanumeric(8);
 }
 
+/** Maximum batch size allowed by generateRandomAliases. */
+export const MAX_RANDOM_ALIASES = 1000;
+
+/** Validate once per batch and deduplicate random aliases. Built-in formats produce safe tags by construction. */
+export function generateRandomAliases(
+  baseEmail: string,
+  format: RandomFormat,
+  count: number,
+): string[] {
+  if (!Number.isSafeInteger(count) || count < 1 || count > MAX_RANDOM_ALIASES) {
+    return [];
+  }
+  const mailbox = parseMailbox(baseEmail.trim());
+  if (!mailbox) return [];
+
+  if (format === "timestamp") {
+    const start = Date.now();
+    return Array.from({ length: count }, (_, index) => {
+      const tag = (start + index).toString(36);
+      return `${mailbox.username}+${tag}@${mailbox.domain}`;
+    });
+  }
+
+  const seen = new Set<string>();
+  const aliases: string[] = [];
+  const maxAttempts = count * 3;
+
+  for (
+    let attempt = 0;
+    attempt < maxAttempts && aliases.length < count;
+    attempt++
+  ) {
+    const tag = generateRandomString(format);
+    const alias = `${mailbox.username}+${tag}@${mailbox.domain}`;
+    if (!seen.has(alias)) {
+      seen.add(alias);
+      aliases.push(alias);
+    }
+  }
+
+  return aliases;
+}
+
 type ValidationResult = {
   isValid: boolean;
   error?: string;
@@ -226,32 +289,8 @@ export function validateEmail(value: string): ValidationResult {
   if (!email.includes("@"))
     return { isValid: false, error: "Please enter a valid email address" };
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email))
-    return { isValid: false, error: "Invalid email format" };
-
-  const [username, domain] = email.split("@");
-  if (username.length < 1)
-    return { isValid: false, error: "Username cannot be empty" };
-  if (
-    username.startsWith(".") ||
-    username.endsWith(".") ||
-    username.includes("..")
-  ) {
-    return { isValid: false, error: "Invalid email format" };
-  }
-  if (!domain.includes("."))
-    return {
-      isValid: false,
-      error: "Domain must include a dot (e.g., gmail.com)",
-    };
-  if (
-    domain.startsWith(".") ||
-    domain.endsWith(".") ||
-    domain.includes("..")
-  ) {
-    return { isValid: false, error: "Invalid email format" };
-  }
+  const mailbox = parseMailbox(email);
+  if (!mailbox) return { isValid: false, error: "Invalid email format" };
 
   if (!isGmailDomain(email)) {
     return { isValid: true, warning: "⚠️ Works best with Gmail addresses" };
@@ -337,17 +376,26 @@ export function getDotVariationCandidates(
   return variations.length > 0 ? variations : [username];
 }
 
+export type AliasStatus = "active" | "archived" | "burned";
+
 export interface StoredAliasEntry {
   email: string;
   timestamp: number;
   website?: string;
   note?: string;
+  status?: AliasStatus;
+  useCount?: number;
+  lastUsedAt?: number;
 }
 
 /** Merges favorite-only entries into history so starred aliases remain visible after rotation. */
 export function mergeFavoriteAliases<T extends StoredAliasEntry>(
   recentAliases: T[],
-  favoriteEntries: Array<{ email: string; timestamp?: number; addedAt?: number }>,
+  favoriteEntries: Array<{
+    email: string;
+    timestamp?: number;
+    addedAt?: number;
+  }>,
 ): T[] {
   const byEmail = new Map<string, T>();
   for (const alias of recentAliases) {
@@ -365,7 +413,19 @@ export function mergeFavoriteAliases<T extends StoredAliasEntry>(
   return Array.from(byEmail.values());
 }
 
-/** Filters and sorts aliases by view mode, search query (email/website/note), tag, and sort order. */
+/** Returns whether an alias entry matches the normalized search text across email, website, note, and status. */
+function matchesAliasSearch(
+  alias: StoredAliasEntry,
+  normalizedQuery: string,
+): boolean {
+  if (!normalizedQuery) return true;
+  if (alias.email.toLowerCase().includes(normalizedQuery)) return true;
+  if (alias.website?.toLowerCase().includes(normalizedQuery)) return true;
+  if (alias.note?.toLowerCase().includes(normalizedQuery)) return true;
+  return Boolean(alias.status?.toLowerCase().includes(normalizedQuery));
+}
+
+/** Filters and sorts aliases by view mode, search query (email/website/note), tag, status, and sort order. */
 export function filterAliases<T extends StoredAliasEntry>(
   aliases: T[],
   opts: {
@@ -373,28 +433,26 @@ export function filterAliases<T extends StoredAliasEntry>(
     favorites: string[];
     searchQuery: string;
     filterTag: string;
+    filterStatus?: "all" | AliasStatus;
     sortBy: "recent" | "alphabetical";
   },
 ): T[] {
   const normalizedSearchQuery = opts.searchQuery.trim().toLowerCase();
   const favoriteEmails = new Set(opts.favorites);
+  const expectedStatus = opts.filterStatus || "all";
 
   return aliases
     .filter((alias) => {
-      if (opts.viewMode === "favorites" && !favoriteEmails.has(alias.email))
+      if (opts.viewMode === "favorites" && !favoriteEmails.has(alias.email)) {
         return false;
-      if (normalizedSearchQuery) {
-        const matchesEmail = alias.email
-          .toLowerCase()
-          .includes(normalizedSearchQuery);
-        const matchesWebsite = alias.website
-          ?.toLowerCase()
-          .includes(normalizedSearchQuery);
-        const matchesNote = alias.note
-          ?.toLowerCase()
-          .includes(normalizedSearchQuery);
-        if (!matchesEmail && !matchesWebsite && !matchesNote) return false;
       }
+      if (
+        expectedStatus !== "all" &&
+        (alias.status || "active") !== expectedStatus
+      ) {
+        return false;
+      }
+      if (!matchesAliasSearch(alias, normalizedSearchQuery)) return false;
       if (opts.filterTag !== "all") {
         const tagMatch = alias.email.match(/\+([^@]+)@/);
         const emailTag = tagMatch ? tagMatch[1] : null;
@@ -404,9 +462,15 @@ export function filterAliases<T extends StoredAliasEntry>(
     })
     .sort((a, b) =>
       opts.sortBy === "recent"
-        ? b.timestamp - a.timestamp
+        ? (b.lastUsedAt ?? b.timestamp) - (a.lastUsedAt ?? a.timestamp)
         : a.email.localeCompare(b.email),
     );
+}
+
+/** Builds a Gmail search filter query matching recipients for the given alias address. */
+export function buildGmailFilterQuery(aliasEmail: string): string {
+  const trimmed = aliasEmail.trim();
+  return trimmed ? `to:(${trimmed})` : "";
 }
 
 /** Escapes a single CSV field safely. */
@@ -414,7 +478,7 @@ function escapeCsvCell(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
-/** Formats stored aliases into a safe CSV string with optional website and note columns. */
+/** Formats stored aliases into a safe CSV string with website, note, status, and use count columns. */
 export function formatAliasesCsv(aliases: StoredAliasEntry[]): string {
   const rows = aliases.map((alias) => {
     const isoDate = Number.isFinite(alias.timestamp)
@@ -425,9 +489,11 @@ export function formatAliasesCsv(aliases: StoredAliasEntry[]): string {
       escapeCsvCell(isoDate),
       escapeCsvCell(alias.website || ""),
       escapeCsvCell(alias.note || ""),
+      escapeCsvCell(alias.status || "active"),
+      escapeCsvCell(String(alias.useCount ?? 1)),
     ].join(",");
   });
-  return `Email,Created At,Website,Note\n${rows.join("\n")}`;
+  return `Email,Created At,Website,Note,Status,Uses\n${rows.join("\n")}`;
 }
 
 /** Extracts the unique plus-addressing tags used by a history collection. */

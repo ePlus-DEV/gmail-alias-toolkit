@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAccountStorageKey } from "../../entrypoints/popup/utils";
 import {
+  getAliasesForWebsite,
   saveAliasesToAccountHistory,
+  suggestRuleTagForWebsite,
   updateAliasNoteInHistory,
+  updateAliasStatusInHistory,
 } from "../../src/services/aliasHistoryService";
 
 const mockStorage: Record<string, unknown> = {};
@@ -60,10 +63,9 @@ describe("aliasHistoryService", () => {
   });
 
   it("ignores aliases belonging to other accounts", async () => {
-    const result = await saveAliasesToAccountHistory(
-      ["other+tag@gmail.com"],
-      { accountEmail },
-    );
+    const result = await saveAliasesToAccountHistory(["other+tag@gmail.com"], {
+      accountEmail,
+    });
     expect(result).toBeNull();
   });
 
@@ -105,5 +107,35 @@ describe("aliasHistoryService", () => {
       "   ",
     );
     expect(history[0].note).toBeUndefined();
+  });
+
+  it("tracks useCount, updates alias status, and suggests repeated rule tags", async () => {
+    await saveAliasesToAccountHistory(["me+shop@gmail.com"], {
+      accountEmail,
+      website: "amazon",
+    });
+    const reused = await saveAliasesToAccountHistory(["me+shop@gmail.com"], {
+      accountEmail,
+    });
+    expect(reused?.[0].useCount).toBe(2);
+
+    const siteAliases = getAliasesForWebsite(
+      reused || [],
+      "https://www.amazon.com/cart",
+    );
+    expect(siteAliases).toHaveLength(1);
+    expect(
+      suggestRuleTagForWebsite(reused || [], "https://www.amazon.com"),
+    ).toBe("shop");
+
+    const burned = await updateAliasStatusInHistory(
+      accountEmail,
+      "me+shop@gmail.com",
+      "burned",
+    );
+    expect(burned[0].status).toBe("burned");
+    expect(
+      suggestRuleTagForWebsite(burned, "https://www.amazon.com"),
+    ).toBeNull();
   });
 });

@@ -8,6 +8,11 @@ export default function KeyboardShortcuts() {
 
   const shortcuts = [
     {
+      key: "Alt + Shift + G",
+      description: t("shortcutCommandGenerateFill"),
+      context: t("shortcutContextWebpage"),
+    },
+    {
       key: "Enter",
       description: t("shortcutGenerateCustomTag"),
       context: t("shortcutContextCustomTag"),

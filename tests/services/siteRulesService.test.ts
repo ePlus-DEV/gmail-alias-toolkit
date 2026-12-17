@@ -77,12 +77,12 @@ describe("siteRulesService", () => {
       { site: "amazon", tag: "shopping", mode: "reuse", updatedAt: 3 },
     ];
 
-    expect(
-      matchWebsiteRule(rules, "https://gist.github.com/user")?.tag,
-    ).toBe("gists");
-    expect(
-      matchWebsiteRule(rules, "https://api.github.com/v3")?.tag,
-    ).toBe("github-root");
+    expect(matchWebsiteRule(rules, "https://gist.github.com/user")?.tag).toBe(
+      "gists",
+    );
+    expect(matchWebsiteRule(rules, "https://api.github.com/v3")?.tag).toBe(
+      "github-root",
+    );
     expect(matchWebsiteRule(rules, "https://amazon.co.jp/dp/1")?.tag).toBe(
       "shopping",
     );
@@ -111,5 +111,13 @@ describe("siteRulesService", () => {
     const remaining = await deleteWebsiteRule("shopee.vn");
     expect(remaining).toEqual([]);
     expect(await getWebsiteRules()).toEqual([]);
+
+    const formatRule = await saveWebsiteRule({
+      site: "booking.com",
+      tag: "travel",
+      mode: "new",
+      randomFormat: "words",
+    });
+    expect(formatRule?.randomFormat).toBe("words");
   });
 });

@@ -60,7 +60,10 @@ async function checkBrowserStoreForUpdate(
   installedVersion: string,
   force = false,
 ): Promise<ExtensionUpdateState> {
-  const existing = clearInstalledUpdate(await readUpdateState(), installedVersion);
+  const existing = clearInstalledUpdate(
+    await readUpdateState(),
+    installedVersion,
+  );
   const now = Date.now();
 
   if (!shouldCheckForExtensionUpdate(existing, now, force)) return existing;
@@ -97,6 +100,7 @@ export default function ExtensionUpdateBanner() {
   });
   const [isChecking, setIsChecking] = useState(false);
 
+  /** Syncs cached update state while clearing already-installed updates. */
   const syncState = useCallback(
     async (nextState: ExtensionUpdateState) => {
       const usableState = clearInstalledUpdate(nextState, installedVersion);
@@ -109,6 +113,7 @@ export default function ExtensionUpdateBanner() {
   useEffect(() => {
     let active = true;
 
+    /** Loads cached update state and performs an initial Store update check. */
     const initialize = async () => {
       const storedState = await readUpdateState();
       if (active) await syncState(storedState);
@@ -117,6 +122,7 @@ export default function ExtensionUpdateBanner() {
       if (active) await syncState(checkedState);
     };
 
+    /** Persists and surfaces a pending browser update when notified. */
     const handleUpdateAvailable = async (details: { version: string }) => {
       const currentState = await readUpdateState();
       const nextState = markExtensionUpdateReady(
@@ -128,6 +134,7 @@ export default function ExtensionUpdateBanner() {
       if (active) setUpdateState(nextState);
     };
 
+    /** Keeps banner state synchronized across open extension contexts. */
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown }>,
       areaName: string,
@@ -138,12 +145,13 @@ export default function ExtensionUpdateBanner() {
       const nextState = normalizeExtensionUpdateState(
         changes[EXTENSION_UPDATE_STORAGE_KEY].newValue,
       );
-      if (active) setUpdateState(clearInstalledUpdate(nextState, installedVersion));
+      if (active)
+        setUpdateState(clearInstalledUpdate(nextState, installedVersion));
     };
 
     updateRuntime.onUpdateAvailable?.addListener(handleUpdateAvailable);
     browser.storage.onChanged.addListener(handleStorageChange);
-    void initialize();
+    initialize().catch(() => undefined);
 
     return () => {
       active = false;
@@ -165,6 +173,7 @@ export default function ExtensionUpdateBanner() {
     { current: installedVersion, latest: availableVersion },
   );
 
+  /** Reloads an available update or triggers an explicit Store check. */
   const handleUpdate = async () => {
     if (updateState.status === "ready") {
       updateRuntime.reload();
@@ -179,12 +188,107 @@ export default function ExtensionUpdateBanner() {
     if (nextState.status === "ready") updateRuntime.reload();
   };
 
+  /** Snoozes the update banner temporarily. */
   const handleLater = async () => {
     const nextState = snoozeExtensionUpdate(updateState, Date.now());
     setUpdateState(nextState);
     await writeUpdateState(nextState);
   };
 
+  return (
+    <UpdateBannerShell
+      title={copy.title}
+      message={message}
+      isChecking={isChecking}
+      isReady={updateState.status === "ready"}
+      labels={{
+        checking: copy.checking,
+        applyNow: copy.applyNow,
+        checkNow: copy.checkNow,
+        later: copy.later,
+      }}
+      onUpdate={() => {
+        handleUpdate().catch(() => undefined);
+      }}
+      onLater={() => {
+        handleLater().catch(() => undefined);
+      }}
+    />
+  );
+}
+
+/** Action buttons for applying, checking, or snoozing an extension update. */
+function UpdateBannerActions({
+  isChecking,
+  isReady,
+  labels,
+  onUpdate,
+  onLater,
+}: {
+  isChecking: boolean;
+  isReady: boolean;
+  labels: {
+    checking: string;
+    applyNow: string;
+    checkNow: string;
+    later: string;
+  };
+  onUpdate: () => void;
+  onLater: () => void;
+}) {
+  const actionLabel = isChecking
+    ? labels.checking
+    : isReady
+      ? labels.applyNow
+      : labels.checkNow;
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={onUpdate}
+        disabled={isChecking}
+        className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-amber-600 px-3 text-[11px] font-bold text-white transition hover:bg-amber-700 disabled:cursor-wait disabled:opacity-70 dark:bg-amber-500 dark:text-amber-950 dark:hover:bg-amber-400"
+      >
+        {isChecking ? (
+          <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+        ) : null}
+        {actionLabel}
+      </button>
+      <button
+        type="button"
+        onClick={onLater}
+        className="h-8 rounded-xl px-2.5 text-[11px] font-semibold opacity-75 transition hover:bg-amber-200/60 hover:opacity-100 dark:hover:bg-amber-900/60"
+      >
+        {labels.later}
+      </button>
+    </div>
+  );
+}
+
+/** Outer card presentation shell for the extension update notification banner. */
+function UpdateBannerShell({
+  title,
+  message,
+  isChecking,
+  isReady,
+  labels,
+  onUpdate,
+  onLater,
+}: {
+  title: string;
+  message: string;
+  isChecking: boolean;
+  isReady: boolean;
+  labels: {
+    checking: string;
+    applyNow: string;
+    checkNow: string;
+    later: string;
+  };
+  onUpdate: () => void;
+  onLater: () => void;
+}) {
   return (
     <div
       className="mt-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-amber-950 shadow-sm dark:border-amber-900/70 dark:bg-amber-950/45 dark:text-amber-100"
@@ -196,32 +300,15 @@ export default function ExtensionUpdateBanner() {
           <Download className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold">{copy.title}</p>
+          <p className="text-xs font-bold">{title}</p>
           <p className="mt-0.5 text-[11px] leading-4 opacity-80">{message}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void handleUpdate()}
-              disabled={isChecking}
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-amber-600 px-3 text-[11px] font-bold text-white transition hover:bg-amber-700 disabled:cursor-wait disabled:opacity-70 dark:bg-amber-500 dark:text-amber-950 dark:hover:bg-amber-400"
-            >
-              {isChecking ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : null}
-              {isChecking
-                ? copy.checking
-                : updateState.status === "ready"
-                  ? copy.applyNow
-                  : copy.checkNow}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleLater()}
-              className="h-8 rounded-xl px-2.5 text-[11px] font-semibold opacity-75 transition hover:bg-amber-200/60 hover:opacity-100 dark:hover:bg-amber-900/60"
-            >
-              {copy.later}
-            </button>
-          </div>
+          <UpdateBannerActions
+            isChecking={isChecking}
+            isReady={isReady}
+            labels={labels}
+            onUpdate={onUpdate}
+            onLater={onLater}
+          />
         </div>
       </div>
     </div>
