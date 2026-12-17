@@ -19,9 +19,7 @@ import {
   escapeHtml,
   generateQuickTricks,
 } from "src/utils/inlineAliasHelpers";
-import {
-  getAliasesForWebsite,
-} from "src/services/aliasHistoryService";
+import { getAliasesForWebsite } from "src/services/aliasHistoryService";
 import {
   findOpenShadowRoots,
   isElementVisibleForHelper,
@@ -1640,11 +1638,13 @@ function detectEmailInputs() {
   }
 
   // Clean up helpers for inputs that became hidden, disabled, or read-only
-  querySelectorAllDeep<EmailInputElement>(document, "input").forEach((input) => {
-    if (input.__gmailAliasIcon && !isEligibleEmailInput(input)) {
-      input.__gmailAliasCleanup?.();
-    }
-  });
+  querySelectorAllDeep<EmailInputElement>(document, "input").forEach(
+    (input) => {
+      if (input.__gmailAliasIcon && !isEligibleEmailInput(input)) {
+        input.__gmailAliasCleanup?.();
+      }
+    },
+  );
 
   const emailInputs = querySelectorAllDeep<EmailInputElement>(
     document,

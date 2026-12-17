@@ -60,7 +60,10 @@ async function checkBrowserStoreForUpdate(
   installedVersion: string,
   force = false,
 ): Promise<ExtensionUpdateState> {
-  const existing = clearInstalledUpdate(await readUpdateState(), installedVersion);
+  const existing = clearInstalledUpdate(
+    await readUpdateState(),
+    installedVersion,
+  );
   const now = Date.now();
 
   if (!shouldCheckForExtensionUpdate(existing, now, force)) return existing;
@@ -142,7 +145,8 @@ export default function ExtensionUpdateBanner() {
       const nextState = normalizeExtensionUpdateState(
         changes[EXTENSION_UPDATE_STORAGE_KEY].newValue,
       );
-      if (active) setUpdateState(clearInstalledUpdate(nextState, installedVersion));
+      if (active)
+        setUpdateState(clearInstalledUpdate(nextState, installedVersion));
     };
 
     updateRuntime.onUpdateAvailable?.addListener(handleUpdateAvailable);
@@ -212,7 +216,10 @@ export default function ExtensionUpdateBanner() {
               className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-amber-600 px-3 text-[11px] font-bold text-white transition hover:bg-amber-700 disabled:cursor-wait disabled:opacity-70 dark:bg-amber-500 dark:text-amber-950 dark:hover:bg-amber-400"
             >
               {isChecking ? (
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <RefreshCw
+                  className="h-3.5 w-3.5 animate-spin"
+                  aria-hidden="true"
+                />
               ) : null}
               {isChecking
                 ? copy.checking

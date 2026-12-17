@@ -63,10 +63,9 @@ describe("aliasHistoryService", () => {
   });
 
   it("ignores aliases belonging to other accounts", async () => {
-    const result = await saveAliasesToAccountHistory(
-      ["other+tag@gmail.com"],
-      { accountEmail },
-    );
+    const result = await saveAliasesToAccountHistory(["other+tag@gmail.com"], {
+      accountEmail,
+    });
     expect(result).toBeNull();
   });
 

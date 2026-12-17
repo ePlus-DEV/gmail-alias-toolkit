@@ -38,7 +38,10 @@ describe("inlineDomHelpers", () => {
     const host = document.createElement("div");
     const shadow = host.attachShadow({ mode: "open" });
     const input = document.createElement("input");
-    Object.defineProperty(input, "offsetWidth", { value: 220, configurable: true });
+    Object.defineProperty(input, "offsetWidth", {
+      value: 220,
+      configurable: true,
+    });
     shadow.appendChild(input);
     document.body.appendChild(host);
 

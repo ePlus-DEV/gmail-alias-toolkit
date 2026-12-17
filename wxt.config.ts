@@ -42,8 +42,7 @@ export default defineConfig({
         },
       },
       permissions: ["storage", "clipboardWrite", "contextMenus"],
-      host_permissions:
-        mode === "development" ? developmentMatches : ALL_URLS,
+      host_permissions: mode === "development" ? developmentMatches : ALL_URLS,
       browser_specific_settings: {
         gecko: {
           id: "{c9d7bdb4-9d7e-4a25-8b4a-0a8d51f3b8b1}",

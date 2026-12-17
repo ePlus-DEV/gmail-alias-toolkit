@@ -703,7 +703,10 @@ function App() {
   };
 
   /** Updates the lifecycle status (`active`, `archived`, `burned`) of a stored alias. */
-  const handleUpdateAliasStatus = async (email: string, status: AliasStatus) => {
+  const handleUpdateAliasStatus = async (
+    email: string,
+    status: AliasStatus,
+  ) => {
     const updated = await updateAliasStatusInHistory(baseEmail, email, status);
     setRecentAliases(updated);
     if (showNotifications) {

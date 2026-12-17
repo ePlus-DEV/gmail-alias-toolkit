@@ -148,7 +148,11 @@ function AliasManageDrawer({
         >
           {t("cancel")}
         </Button>
-        <Button size="sm" onClick={onSave} className="h-7 rounded-lg px-3 text-xs">
+        <Button
+          size="sm"
+          onClick={onSave}
+          className="h-7 rounded-lg px-3 text-xs"
+        >
           {t("saveNote")}
         </Button>
       </div>

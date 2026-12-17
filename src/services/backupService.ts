@@ -40,11 +40,7 @@ export interface FavoriteEntry {
 
 export type ThemeSetting = "light" | "dark" | "auto";
 export type BadgeDisplaySetting =
-  | "none"
-  | "total"
-  | "today"
-  | "week"
-  | "all-time";
+  "none" | "total" | "today" | "week" | "all-time";
 
 export interface AppSettings {
   customPresets: CustomPreset[];
@@ -593,10 +589,7 @@ function mergeHistoryLists(
   const byEmail = new Map<string, StoredAliasEntry>();
   for (const item of [...existing, ...incoming]) {
     const prev = byEmail.get(item.email);
-    byEmail.set(
-      item.email,
-      prev ? mergeStoredAliasPair(prev, item) : item,
-    );
+    byEmail.set(item.email, prev ? mergeStoredAliasPair(prev, item) : item);
   }
   return Array.from(byEmail.values())
     .sort((a, b) => b.timestamp - a.timestamp)

@@ -1,6 +1,9 @@
 import { webcrypto } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { DEFAULT_APP_SETTINGS, type FullBackupPayload } from "../../src/services/backupService";
+import {
+  DEFAULT_APP_SETTINGS,
+  type FullBackupPayload,
+} from "../../src/services/backupService";
 import {
   decryptBackupEnvelope,
   ENCRYPTED_BACKUP_FORMAT,
@@ -64,7 +67,10 @@ const samplePayload: FullBackupPayload = {
 
 describe("encryptedBackupService", () => {
   it("encrypts and decrypts a full v2 backup payload cleanly", async () => {
-    const envelope = await encryptBackupPayload(samplePayload, "correct-horse-battery");
+    const envelope = await encryptBackupPayload(
+      samplePayload,
+      "correct-horse-battery",
+    );
 
     expect(envelope.format).toBe(ENCRYPTED_BACKUP_FORMAT);
     expect(envelope.schemaVersion).toBe(1);

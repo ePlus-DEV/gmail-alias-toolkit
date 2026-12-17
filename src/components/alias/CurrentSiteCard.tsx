@@ -465,7 +465,9 @@ function resolveQuickSiteAlias(
     activeRule.randomFormat &&
     activeRule.randomFormat !== "tag";
   const tag = useRandomFormat
-    ? generateRandomString(activeRule.randomFormat as Exclude<WebsiteRuleFormat, "tag">)
+    ? generateRandomString(
+        activeRule.randomFormat as Exclude<WebsiteRuleFormat, "tag">,
+      )
     : activeRule?.tag || normalizedKeyword;
   return generateAlias(activeEmail, tag);
 }

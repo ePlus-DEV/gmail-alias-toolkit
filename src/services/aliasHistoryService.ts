@@ -294,7 +294,9 @@ export function getAliasesForWebsite(
         tag.startsWith(`${baseNormalized}-`)
       );
     })
-    .sort((a, b) => (b.lastUsedAt ?? b.timestamp) - (a.lastUsedAt ?? a.timestamp));
+    .sort(
+      (a, b) => (b.lastUsedAt ?? b.timestamp) - (a.lastUsedAt ?? a.timestamp),
+    );
 }
 
 /** Suggests a tag for a new website rule when the user has repeatedly used the same tag on a site. */
