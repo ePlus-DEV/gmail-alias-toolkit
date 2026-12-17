@@ -773,5 +773,160 @@
   },
   "userGuide": {
     "message": "사용자 가이드"
+  },
+  "addSiteRule": {
+    "message": "+ 사이트 규칙 추가"
+  },
+  "aliasNotePlaceholder": {
+    "message": "메모 추가 (예: 결제, 가입)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "감지된 현재 웹사이트"
+  },
+  "deleteSiteRule": {
+    "message": "사이트 규칙 삭제"
+  },
+  "editNote": {
+    "message": "메모 편집"
+  },
+  "editSiteRule": {
+    "message": "사이트 규칙 편집"
+  },
+  "fillOnPage": {
+    "message": "페이지에 입력"
+  },
+  "filled": {
+    "message": "입력됨"
+  },
+  "generateAndFill": {
+    "message": "생성 및 입력"
+  },
+  "importMerge": {
+    "message": "병합"
+  },
+  "importPreviewFullNote": {
+    "message": "기존 데이터와 병합할지, 백업으로 덮어쓸지 선택하세요."
+  },
+  "importPreviewLegacyNote": {
+    "message": "이전 설정 파일이 감지되었습니다. 설정과 프리셋이 복원됩니다."
+  },
+  "importPreviewTitle": {
+    "message": "가져오기 미리보기"
+  },
+  "importReplace": {
+    "message": "덮어쓰기"
+  },
+  "keyboardShortcuts": {
+    "message": "키보드 단축키"
+  },
+  "mainAccountLabel": {
+    "message": "기본 계정:"
+  },
+  "noSiteRules": {
+    "message": "사이트 규칙이 없습니다"
+  },
+  "noteForAlias": {
+    "message": "$ALIAS$ 메모",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "미리보기:"
+  },
+  "previousWebsiteAlias": {
+    "message": "이 사이트에서 이전에 사용함"
+  },
+  "removePreset": {
+    "message": "프리셋 삭제"
+  },
+  "ruleActiveAccount": {
+    "message": "현재 계정"
+  },
+  "ruleModeNew": {
+    "message": "항상 새로 생성"
+  },
+  "ruleModeReuse": {
+    "message": "이전 별칭 재사용"
+  },
+  "ruleSitePlaceholder": {
+    "message": "사이트 (예: github.com)"
+  },
+  "saveNote": {
+    "message": "메모 저장"
+  },
+  "saveRule": {
+    "message": "규칙 저장"
+  },
+  "saveSiteRule": {
+    "message": "사이트 규칙 저장"
+  },
+  "shortcutCloseModal": {
+    "message": "설정 또는 창 닫기"
+  },
+  "shortcutContextAnywhere": {
+    "message": "어디서나"
+  },
+  "shortcutContextCustomTag": {
+    "message": "사용자 태그 입력창"
+  },
+  "shortcutContextModal": {
+    "message": "설정 또는 QR 창"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "사용자 태그로 별칭 생성"
+  },
+  "shortcutOpenSettings": {
+    "message": "설정 열기"
+  },
+  "siteRuleForHost": {
+    "message": "$HOST$ 규칙",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "월"
+  },
+  "timelineToday": {
+    "message": "오늘"
+  },
+  "timelineWeek": {
+    "message": "주"
+  },
+  "toastCopiedNoField": {
+    "message": "$EMAIL$ 복사됨 (페이지에 이메일 입력란 없음)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "$EMAIL$ 입력됨",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "메모 저장됨"
+  },
+  "toastRuleDeleted": {
+    "message": "사이트 규칙 삭제됨"
+  },
+  "toastRuleSaved": {
+    "message": "사이트 규칙 저장됨"
+  },
+  "websiteRules": {
+    "message": "웹사이트 별칭 규칙"
+  },
+  "websiteRulesDescription": {
+    "message": "도메인별 기본 태그, 계정 및 재사용 방식을 설정합니다."
   }
 }

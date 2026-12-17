@@ -35,11 +35,9 @@ export default function Favorites({ baseEmail, onCopy }: FavoritesProps) {
   }, [baseEmail]);
 
   useEffect(() => {
-    // Listen for storage changes
     const handleStorageChange = (
       changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
     ) => {
-      // Check if any favorites key changed
       const changedKeys = Object.keys(changes);
       const relevantChange = changedKeys.some((key) =>
         key.startsWith("favorites_"),
@@ -51,7 +49,7 @@ export default function Favorites({ baseEmail, onCopy }: FavoritesProps) {
 
     browser.storage.onChanged.addListener(handleStorageChange);
     return () => browser.storage.onChanged.removeListener(handleStorageChange);
-  }, []);
+  }, [baseEmail]);
 
   /** Removes an alias from favorites and persists the updated list. */
   const removeFavorite = async (email: string) => {
@@ -66,7 +64,7 @@ export default function Favorites({ baseEmail, onCopy }: FavoritesProps) {
       <div className="bg-card rounded-lg shadow-sm border border-border p-4">
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-sm font-semibold text-foreground">
-            ⭐ Favorites
+            {t("favorites")}
           </h2>
         </div>
         <div className="text-center py-4">
@@ -87,7 +85,7 @@ export default function Favorites({ baseEmail, onCopy }: FavoritesProps) {
             {t("noFavoritesYet")}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            Click ⭐ on any alias in history to add it here
+            {t("clickStarHint")}
           </p>
         </div>
       </div>
@@ -97,7 +95,9 @@ export default function Favorites({ baseEmail, onCopy }: FavoritesProps) {
   return (
     <div className="bg-card rounded-lg shadow-sm border border-border p-4">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-foreground">⭐ Favorites</h2>
+        <h2 className="text-sm font-semibold text-foreground">
+          {t("favorites")}
+        </h2>
         <span className="text-xs text-muted-foreground">
           {t("favoritesSaved", String(favorites.length))}
         </span>

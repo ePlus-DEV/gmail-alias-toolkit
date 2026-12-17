@@ -7,11 +7,12 @@ import {
   Check,
   Copy,
   LoaderCircle,
+  Send,
   Shuffle,
   Tag,
   Zap,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Select,
   SelectContent,
@@ -24,6 +25,7 @@ import { Tooltip } from "src/components/motion/tooltip";
 import {
   generateAlias,
   generateRandomString,
+  sanitizeTag,
   type RandomFormat,
 } from "../utils";
 import { t } from "../../../lib/i18n";
@@ -48,11 +50,14 @@ interface GeneratorTabsProps {
   setRandomEmailCount: (count: number) => void;
   customPresets: Preset[];
   showNotifications: boolean;
+  canFillActiveTab?: boolean;
   copyToClipboard: (email: string) => Promise<void>;
+  onFillAlias?: (email: string) => Promise<boolean>;
   handleCustomGenerate: () => void;
   handleKeyPress: (e: React.KeyboardEvent) => void;
   handlePresetClick: (tag: string) => void;
   saveRecentAliases: (emails: string[]) => void;
+  showToast?: (msg: string) => void;
   setToastMessage: (msg: string | null) => void;
 }
 
@@ -209,11 +214,36 @@ interface RandomAliasCountInputProps {
   onCountChange: (count: number) => void;
 }
 
-/** Numeric input for random alias batch size. */
+/** Numeric input for random alias batch size, clamped safely between 1 and 100. */
 function RandomAliasCountInput({
   randomEmailCount,
   onCountChange,
 }: RandomAliasCountInputProps) {
+  const [draft, setDraft] = useState(String(randomEmailCount));
+
+  useEffect(() => {
+    setDraft(String(randomEmailCount));
+  }, [randomEmailCount]);
+
+  /** Clamps numeric text to a safe batch range when valid. */
+  const handleChange = (value: string) => {
+    setDraft(value);
+    const parsed = Number.parseInt(value, 10);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      onCountChange(Math.min(100, parsed));
+    }
+  };
+
+  /** Restores a valid bounded count if the field was left empty on blur. */
+  const handleBlur = () => {
+    const parsed = Number.parseInt(draft, 10);
+    const clamped = Number.isFinite(parsed)
+      ? Math.min(100, Math.max(1, parsed))
+      : 10;
+    onCountChange(clamped);
+    setDraft(String(clamped));
+  };
+
   return (
     <div>
       <label className="mb-1.5 block truncate text-xs font-semibold text-foreground">
@@ -222,8 +252,10 @@ function RandomAliasCountInput({
       <Input
         type="number"
         min="1"
-        value={String(randomEmailCount)}
-        onChange={(value) => onCountChange(Math.max(1, parseInt(value) || 10))}
+        max="100"
+        value={draft}
+        onChange={handleChange}
+        onBlur={handleBlur}
         className="w-full"
       />
     </div>
@@ -233,17 +265,23 @@ function RandomAliasCountInput({
 interface RandomAliasListProps {
   generatedRandomList: string[];
   showNotifications: boolean;
+  canFillActiveTab?: boolean;
   copyToClipboard: (email: string) => Promise<void>;
+  onFillAlias?: (email: string) => Promise<boolean>;
   saveRecentAliases: (emails: string[]) => void;
+  showToast?: (msg: string) => void;
   setToastMessage: (msg: string | null) => void;
 }
 
-/** Shows generated aliases with copy actions. */
+/** Shows generated aliases with copy and optional page-autofill actions. */
 function RandomAliasList({
   generatedRandomList,
   showNotifications,
+  canFillActiveTab,
   copyToClipboard,
+  onFillAlias,
   saveRecentAliases,
+  showToast,
   setToastMessage,
 }: RandomAliasListProps) {
   if (generatedRandomList.length === 0) return null;
@@ -254,6 +292,7 @@ function RandomAliasList({
         generatedRandomList={generatedRandomList}
         showNotifications={showNotifications}
         saveRecentAliases={saveRecentAliases}
+        showToast={showToast}
         setToastMessage={setToastMessage}
       />
       <div className="max-h-64 overflow-y-auto">
@@ -261,7 +300,9 @@ function RandomAliasList({
           <RandomAliasRow
             key={email}
             email={email}
+            canFillActiveTab={canFillActiveTab}
             copyToClipboard={copyToClipboard}
+            onFillAlias={onFillAlias}
           />
         ))}
       </div>
@@ -273,6 +314,7 @@ interface RandomAliasListHeaderProps {
   generatedRandomList: string[];
   showNotifications: boolean;
   saveRecentAliases: (emails: string[]) => void;
+  showToast?: (msg: string) => void;
   setToastMessage: (msg: string | null) => void;
 }
 
@@ -281,6 +323,7 @@ function RandomAliasListHeader({
   generatedRandomList,
   showNotifications,
   saveRecentAliases,
+  showToast,
   setToastMessage,
 }: RandomAliasListHeaderProps) {
   /** Copies all generated aliases and records the copied batch. */
@@ -289,14 +332,23 @@ function RandomAliasListHeader({
       await navigator.clipboard.writeText(generatedRandomList.join("\n"));
       saveRecentAliases(generatedRandomList);
       if (showNotifications) {
-        setToastMessage(t("copiedAliases", String(generatedRandomList.length)));
+        const msg = t("copiedAliases", String(generatedRandomList.length));
+        if (showToast) showToast(msg);
+        else {
+          setToastMessage(msg);
+          setTimeout(() => setToastMessage(null), 2000);
+        }
       }
     } catch {
       if (showNotifications) {
-        setToastMessage(t("failedToCopy"));
+        const msg = t("failedToCopy");
+        if (showToast) showToast(msg);
+        else {
+          setToastMessage(msg);
+          setTimeout(() => setToastMessage(null), 2000);
+        }
       }
     }
-    setTimeout(() => setToastMessage(null), showNotifications ? 2000 : 0);
   };
 
   return (
@@ -346,22 +398,42 @@ function RandomAliasListActions({
 
 interface RandomAliasRowProps {
   email: string;
+  canFillActiveTab?: boolean;
   copyToClipboard: (email: string) => Promise<void>;
+  onFillAlias?: (email: string) => Promise<boolean>;
 }
 
-/** Single generated alias row with copy action. */
-function RandomAliasRow({ email, copyToClipboard }: RandomAliasRowProps) {
+/** Single generated alias row with copy and optional fill action. */
+function RandomAliasRow({
+  email,
+  canFillActiveTab,
+  copyToClipboard,
+  onFillAlias,
+}: RandomAliasRowProps) {
   return (
-    <div className="flex items-center gap-2 border-b border-border px-3 py-2.5 transition-colors last:border-b-0 hover:bg-muted/40 dark:border-border dark:hover:bg-muted/50">
+    <div className="flex items-center gap-1 border-b border-border px-3 py-2 transition-colors last:border-b-0 hover:bg-muted/40 dark:border-border dark:hover:bg-muted/50">
       <div className="flex-1 truncate font-mono text-xs text-foreground">
         {email}
       </div>
+      {canFillActiveTab && onFillAlias && (
+        <Tooltip content={t("fillOnPage")}>
+          <Button
+            onClick={() => onFillAlias(email)}
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 flex-shrink-0 rounded text-muted-foreground transition-colors hover:bg-primary/15 hover:text-primary"
+            aria-label={t("fillOnPage")}
+          >
+            <Send className="h-3.5 w-3.5" />
+          </Button>
+        </Tooltip>
+      )}
       <Tooltip content={t("copy")}>
         <Button
           onClick={() => copyToClipboard(email)}
           variant="ghost"
           size="icon"
-          className="flex-shrink-0 rounded p-1.5 text-primary transition-colors hover:bg-primary/15"
+          className="h-7 w-7 flex-shrink-0 rounded text-primary transition-colors hover:bg-primary/15"
           aria-label={t("copy")}
         >
           <Copy className="h-3.5 w-3.5" />
@@ -386,16 +458,30 @@ export default function GeneratorTabs({
   setRandomEmailCount,
   customPresets,
   showNotifications,
+  canFillActiveTab,
   copyToClipboard,
+  onFillAlias,
   handleCustomGenerate,
   handleKeyPress,
   handlePresetClick,
   saveRecentAliases,
+  showToast,
   setToastMessage,
 }: GeneratorTabsProps) {
   const [randomActionState, setRandomActionState] = useState<
     "idle" | "generating" | "done"
   >("idle");
+  const resetActionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+
+  useEffect(() => {
+    return () => {
+      if (resetActionTimerRef.current) {
+        clearTimeout(resetActionTimerRef.current);
+      }
+    };
+  }, []);
 
   /** Updates random format setting and persists to storage. */
   const handleFormatChange = async (newFormat: RandomFormat) => {
@@ -409,6 +495,11 @@ export default function GeneratorTabs({
       },
     });
   };
+
+  const sanitizedPreviewTag = sanitizeTag(customTag) || "your-tag";
+  const customPreviewAlias =
+    generateAlias(baseEmail, sanitizedPreviewTag) ||
+    `${baseEmail.split("@")[0]}+${sanitizedPreviewTag}@${baseEmail.split("@")[1] || "gmail.com"}`;
 
   return (
     <div>
@@ -431,18 +522,31 @@ export default function GeneratorTabs({
             {/* Generate Button */}
             <ActionSwapButton
               onClick={() => {
+                if (resetActionTimerRef.current) {
+                  clearTimeout(resetActionTimerRef.current);
+                }
                 setRandomActionState("generating");
                 setGeneratedRandomList([]);
+                const safeCount = Math.min(100, Math.max(1, randomEmailCount));
+                const seen = new Set<string>();
                 const aliases: string[] = [];
                 const timestamp = Date.now();
+                const maxAttempts = safeCount * 3;
 
-                for (let i = 0; i < randomEmailCount; i++) {
+                for (
+                  let i = 0;
+                  i < maxAttempts && aliases.length < safeCount;
+                  i++
+                ) {
                   const randomTag = generateRandomString(
                     randomFormat,
                     i + timestamp,
                   );
                   const alias = generateAlias(baseEmail, randomTag);
-                  if (alias) aliases.push(alias);
+                  if (alias && !seen.has(alias)) {
+                    seen.add(alias);
+                    aliases.push(alias);
+                  }
                 }
 
                 setTimeout(() => {
@@ -450,7 +554,10 @@ export default function GeneratorTabs({
                     setGeneratedRandomList(aliases);
                     copyToClipboard(aliases[0]);
                     setRandomActionState("done");
-                    setTimeout(() => setRandomActionState("idle"), 1400);
+                    resetActionTimerRef.current = setTimeout(
+                      () => setRandomActionState("idle"),
+                      1400,
+                    );
                   } else {
                     setRandomActionState("idle");
                   }
@@ -488,8 +595,11 @@ export default function GeneratorTabs({
             <RandomAliasList
               generatedRandomList={generatedRandomList}
               showNotifications={showNotifications}
+              canFillActiveTab={canFillActiveTab}
               copyToClipboard={copyToClipboard}
+              onFillAlias={onFillAlias}
               saveRecentAliases={saveRecentAliases}
+              showToast={showToast}
               setToastMessage={setToastMessage}
             />
 
@@ -522,7 +632,7 @@ export default function GeneratorTabs({
                 />
                 <Button
                   onClick={handleCustomGenerate}
-                  disabled={!customTag.trim()}
+                  disabled={!sanitizeTag(customTag)}
                   ripple
                   className="h-10 rounded-xl px-3 text-sm font-semibold"
                 >
@@ -555,18 +665,27 @@ export default function GeneratorTabs({
 
             <div className="flex items-center gap-2 rounded-2xl border border-border bg-muted/55 px-3 py-2 text-xs text-muted-foreground">
               <span className="min-w-0 flex-1 truncate">
-                {t("example")}{" "}
+                {customTag.trim() ? t("previewLabel") : t("example")}{" "}
                 <span className="font-mono text-foreground">
-                  {baseEmail.split("@")[0]}+your-tag@{baseEmail.split("@")[1]}
+                  {customPreviewAlias}
                 </span>
               </span>
+              {canFillActiveTab && onFillAlias && customTag.trim() && (
+                <Tooltip content={t("fillOnPage")}>
+                  <Button
+                    onClick={() => onFillAlias(customPreviewAlias)}
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 flex-shrink-0 rounded-lg text-muted-foreground hover:bg-background hover:text-primary"
+                    aria-label={t("fillOnPage")}
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </Button>
+                </Tooltip>
+              )}
               <Tooltip content={t("copyExample")}>
                 <Button
-                  onClick={() =>
-                    copyToClipboard(
-                      `${baseEmail.split("@")[0]}+your-tag@${baseEmail.split("@")[1]}`,
-                    )
-                  }
+                  onClick={() => copyToClipboard(customPreviewAlias)}
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7 flex-shrink-0 rounded-lg text-muted-foreground hover:bg-background hover:text-primary"
@@ -582,7 +701,12 @@ export default function GeneratorTabs({
         {/* Gmail Tricks Tab */}
         {activeTab === "tricks" && (
           <div>
-            <GmailTricks baseEmail={baseEmail} onCopy={copyToClipboard} />
+            <GmailTricks
+              baseEmail={baseEmail}
+              onCopy={copyToClipboard}
+              canFillActiveTab={canFillActiveTab}
+              onFillAlias={onFillAlias}
+            />
           </div>
         )}
       </div>

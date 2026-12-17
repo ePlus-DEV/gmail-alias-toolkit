@@ -1,18 +1,20 @@
 import { normalizeHostname } from "../utils/hostnameNormalizer";
+import { getWebsiteRuleForUrl } from "./siteRulesService";
 import {
   generateAlias,
+  generateSecureAlphanumeric,
   getAccountStorageKey,
   isAliasForAccount,
   validateEmail,
 } from "../../entrypoints/popup/utils";
 
-interface WebsiteAliasEntry {
+export interface WebsiteAliasEntry {
   alias: string;
   timestamp: number;
   generatedCount: number;
 }
 
-type WebsiteAliasMap = Record<string, WebsiteAliasEntry>;
+export type WebsiteAliasMap = Record<string, WebsiteAliasEntry>;
 
 /**
  * Get storage key for website alias map for a given email.
@@ -69,7 +71,7 @@ export async function getPreviousAliasForWebsite(
   return { alias: entry.alias, timestamp: entry.timestamp };
 }
 
-/** Generates website-aware suggestions while preserving the active account domain. */
+/** Generates website-aware suggestions while applying saved site rules and preserving the active account domain. */
 export async function generateSuggestionsForWebsite(
   baseEmail: string,
   urlOrHostname: string,
@@ -77,20 +79,43 @@ export async function generateSuggestionsForWebsite(
   const normalized = normalizeHostname(urlOrHostname);
   if (!normalized || !validateEmail(baseEmail).isValid) return [];
 
-  const suggestions: string[] = [];
+  const rule = await getWebsiteRuleForUrl(urlOrHostname);
+  const effectiveEmail =
+    rule?.accountEmail && validateEmail(rule.accountEmail).isValid
+      ? rule.accountEmail
+      : baseEmail;
 
-  /** Adds a valid plus-addressed alias while preserving the active account domain. */
+  const suggestions: string[] = [];
+  const seen = new Set<string>();
+
+  /** Adds a unique valid plus-addressed alias while preserving the target account domain. */
   function appendSuggestion(tag: string): void {
-    const alias = generateAlias(baseEmail, tag);
-    if (alias) suggestions.push(alias);
+    const cleanedTag = tag.replace(/^\.+|\.+$/g, "");
+    if (!cleanedTag) return;
+    const alias = generateAlias(effectiveEmail, cleanedTag);
+    if (alias && !seen.has(alias)) {
+      seen.add(alias);
+      suggestions.push(alias);
+    }
+  }
+
+  const map = await getWebsiteAliasMap(effectiveEmail);
+  const count = map[normalized]?.generatedCount || 0;
+
+  if (rule) {
+    if (rule.mode === "new") {
+      appendSuggestion(`${rule.tag}-${generateSecureAlphanumeric(4)}`);
+      if (count > 0) {
+        appendSuggestion(`${rule.tag}${String(count + 1).padStart(3, "0")}`);
+      }
+    }
+    appendSuggestion(rule.tag);
   }
 
   // 1. Simple: base+normalized@configured-domain
   appendSuggestion(normalized);
 
   // 2. Counter: base+normalized001@configured-domain
-  const map = await getWebsiteAliasMap(baseEmail);
-  const count = map[normalized]?.generatedCount || 0;
   if (count > 0) {
     appendSuggestion(`${normalized}${String(count + 1).padStart(3, "0")}`);
   }
@@ -103,8 +128,7 @@ export async function generateSuggestionsForWebsite(
   appendSuggestion(`${normalized}-${today}`);
 
   // 5. Random suffix: base+normalized-XXXX@configured-domain
-  const randomSuffix = Math.random().toString(36).substring(2, 6);
-  appendSuggestion(`${normalized}-${randomSuffix}`);
+  appendSuggestion(`${normalized}-${generateSecureAlphanumeric(4)}`);
 
   return suggestions.slice(0, 5);
 }

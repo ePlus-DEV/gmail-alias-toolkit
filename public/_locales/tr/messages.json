@@ -773,5 +773,160 @@
   },
   "userGuide": {
     "message": "Kullanım kılavuzu"
+  },
+  "addSiteRule": {
+    "message": "+ Site Kuralı Ekle"
+  },
+  "aliasNotePlaceholder": {
+    "message": "Not ekle (ör. fatura, üyelik)..."
+  },
+  "currentWebsiteLabel": {
+    "message": "Etkin web sitesi algılandı"
+  },
+  "deleteSiteRule": {
+    "message": "Site kuralını sil"
+  },
+  "editNote": {
+    "message": "Notu düzenle"
+  },
+  "editSiteRule": {
+    "message": "Site kuralını düzenle"
+  },
+  "fillOnPage": {
+    "message": "Sayfada doldur"
+  },
+  "filled": {
+    "message": "Dolduruldu"
+  },
+  "generateAndFill": {
+    "message": "Oluştur ve Doldur"
+  },
+  "importMerge": {
+    "message": "Birleştir"
+  },
+  "importPreviewFullNote": {
+    "message": "Bu yedeği mevcut verilerle birleştirmeyi veya değiştirmeyi seçin."
+  },
+  "importPreviewLegacyNote": {
+    "message": "Eski ayar dosyası algılandı. Ayarlar ve şablonlar geri yüklenecek."
+  },
+  "importPreviewTitle": {
+    "message": "İçe Aktarma Önizlemesi"
+  },
+  "importReplace": {
+    "message": "Değiştir"
+  },
+  "keyboardShortcuts": {
+    "message": "Klavye Kısayolları"
+  },
+  "mainAccountLabel": {
+    "message": "Ana Hesap:"
+  },
+  "noSiteRules": {
+    "message": "Henüz site kuralı yok"
+  },
+  "noteForAlias": {
+    "message": "$ALIAS$ için not",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "previewLabel": {
+    "message": "Önizleme:"
+  },
+  "previousWebsiteAlias": {
+    "message": "Bu sitede daha önce kullanıldı"
+  },
+  "removePreset": {
+    "message": "Şablonu kaldır"
+  },
+  "ruleActiveAccount": {
+    "message": "Etkin hesap"
+  },
+  "ruleModeNew": {
+    "message": "Her zaman yeni"
+  },
+  "ruleModeReuse": {
+    "message": "Öncekini yeniden kullan"
+  },
+  "ruleSitePlaceholder": {
+    "message": "Site (ör. github.com)"
+  },
+  "saveNote": {
+    "message": "Notu Kaydet"
+  },
+  "saveRule": {
+    "message": "Kuralı Kaydet"
+  },
+  "saveSiteRule": {
+    "message": "Site kuralını kaydet"
+  },
+  "shortcutCloseModal": {
+    "message": "Ayarları veya pencereyi kapat"
+  },
+  "shortcutContextAnywhere": {
+    "message": "Her yerde"
+  },
+  "shortcutContextCustomTag": {
+    "message": "Özel etiket alanında"
+  },
+  "shortcutContextModal": {
+    "message": "Ayarlarda veya QR penceresinde"
+  },
+  "shortcutGenerateCustomTag": {
+    "message": "Özel etiketle takma ad oluştur"
+  },
+  "shortcutOpenSettings": {
+    "message": "Ayarları aç"
+  },
+  "siteRuleForHost": {
+    "message": "$HOST$ için kural",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "timelineMonth": {
+    "message": "Ay"
+  },
+  "timelineToday": {
+    "message": "Bugün"
+  },
+  "timelineWeek": {
+    "message": "Hafta"
+  },
+  "toastCopiedNoField": {
+    "message": "$EMAIL$ kopyalandı (sayfada e-posta alanı yok)",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastFilledEmail": {
+    "message": "$EMAIL$ dolduruldu",
+    "placeholders": {
+      "email": {
+        "content": "$1"
+      }
+    }
+  },
+  "toastNoteSaved": {
+    "message": "Not kaydedildi"
+  },
+  "toastRuleDeleted": {
+    "message": "Site kuralı silindi"
+  },
+  "toastRuleSaved": {
+    "message": "Site kuralı kaydedildi"
+  },
+  "websiteRules": {
+    "message": "Web Sitesi Kuralları"
+  },
+  "websiteRulesDescription": {
+    "message": "Belirli alan adları için tercih edilen etiket, hesap ve yeniden kullanım ayarlayın."
   }
 }

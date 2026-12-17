@@ -34,6 +34,42 @@ function getMailboxIdentity(email: string): string | null {
   return `${username}@${domain}`;
 }
 
+/** Returns whether an email address belongs to consumer Gmail or Googlemail. */
+export function isGmailDomain(email: string): boolean {
+  const parts = email.trim().toLowerCase().split("@");
+  if (parts.length !== 2) return false;
+  return parts[1] === "gmail.com" || parts[1] === "googlemail.com";
+}
+
+/** Removes accidental whitespace or trailing text appended after a configured Gmail domain. */
+export function normalizeConfiguredEmail(email: string): string {
+  const trimmed = email.trim();
+  const gmailMatch = trimmed.match(
+    /^([^@\s]+)@(gmail\.com|googlemail\.com)(?:[^@\s]+)?$/i,
+  );
+
+  return gmailMatch
+    ? `${gmailMatch[1]}@${gmailMatch[2].toLowerCase()}`
+    : trimmed;
+}
+
+/** Resolves the active account email from stored account metadata with safe fallbacks. */
+export function resolveActiveAccountEmail(
+  accountData: {
+    email_accounts?: Array<{ email: string; isActive?: boolean }>;
+    base_email?: string;
+  },
+  fallback = "your.email@gmail.com",
+): string {
+  const accounts = Array.isArray(accountData.email_accounts)
+    ? accountData.email_accounts
+    : [];
+  const active = accounts.find((account) => account?.isActive)?.email;
+  return normalizeConfiguredEmail(
+    active || accountData.base_email || accounts[0]?.email || fallback,
+  );
+}
+
 /** Returns whether an alias belongs to the given configured email account. */
 export function isAliasForAccount(
   aliasEmail: string,
@@ -52,6 +88,16 @@ export function filterAliasesForAccount<T extends { email: string }>(
   return aliases.filter((alias) =>
     isAliasForAccount(alias.email, accountEmail),
   );
+}
+
+/** Normalizes a custom plus-tag by converting whitespace to hyphens and stripping invalid characters. */
+export function sanitizeTag(rawTag: string): string {
+  return rawTag
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/["<>()[\]\\,;:@\u0000-\u001f\u007f]/g, "")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 /** Creates a plus-addressed alias (user+tag@domain), or null if the base email is malformed. */
@@ -74,7 +120,7 @@ export type RandomFormat =
  * Returns a cryptographically secure integer in the range [0, maxExclusive).
  * Uses rejection sampling to avoid modulo bias.
  */
-function getSecureRandomInt(maxExclusive: number): number {
+export function getSecureRandomInt(maxExclusive: number): number {
   if (!Number.isInteger(maxExclusive) || maxExclusive <= 0) {
     throw new Error("maxExclusive must be a positive integer");
   }
@@ -92,15 +138,20 @@ function getSecureRandomInt(maxExclusive: number): number {
   return value % maxExclusive;
 }
 
+/** Generates a random lowercase alphanumeric string using crypto.getRandomValues. */
+export function generateSecureAlphanumeric(length: number): string {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let result = "";
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(getSecureRandomInt(chars.length));
+  }
+  return result;
+}
+
 /** Generates a random alias tag in the given format; `index` de-duplicates timestamp batches. */
 export function generateRandomString(format: RandomFormat, index = 0): string {
   if (format === "private-mail") {
-    const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-    let result = "";
-    for (let i = 0; i < 4; i++) {
-      result += chars.charAt(getSecureRandomInt(chars.length));
-    }
-    return `private-mail-${result}`;
+    return `private-mail-${generateSecureAlphanumeric(4)}`;
   }
 
   if (format === "timestamp") {
@@ -159,12 +210,7 @@ export function generateRandomString(format: RandomFormat, index = 0): string {
   }
 
   // alphanumeric
-  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-  let result = "";
-  for (let i = 0; i < 8; i++) {
-    result += chars.charAt(getSecureRandomInt(chars.length));
-  }
-  return result;
+  return generateSecureAlphanumeric(8);
 }
 
 type ValidationResult = {
@@ -187,42 +233,60 @@ export function validateEmail(value: string): ValidationResult {
   const [username, domain] = email.split("@");
   if (username.length < 1)
     return { isValid: false, error: "Username cannot be empty" };
+  if (
+    username.startsWith(".") ||
+    username.endsWith(".") ||
+    username.includes("..")
+  ) {
+    return { isValid: false, error: "Invalid email format" };
+  }
   if (!domain.includes("."))
     return {
       isValid: false,
       error: "Domain must include a dot (e.g., gmail.com)",
     };
+  if (
+    domain.startsWith(".") ||
+    domain.endsWith(".") ||
+    domain.includes("..")
+  ) {
+    return { isValid: false, error: "Invalid email format" };
+  }
 
-  const normalizedDomain = domain.toLowerCase();
-  const isGmail =
-    normalizedDomain === "gmail.com" || normalizedDomain === "googlemail.com";
-
-  if (!isGmail) {
+  if (!isGmailDomain(email)) {
     return { isValid: true, warning: "⚠️ Works best with Gmail addresses" };
   }
 
   return { isValid: true };
 }
 
-/** Generates Gmail dot-placement variations of a username, exhaustive or randomized. */
+/** Generates valid Gmail dot-placement variations of a username without consecutive dots. */
 export function generateDotVariations(
   username: string,
   count = 10,
   randomize = false,
 ): string[] {
-  if (username.length < 2) return [];
+  const cleanUsername = username.replace(/\./g, "");
+  if (cleanUsername.length < 2 || count <= 0) return [];
 
   const variations: string[] = [];
 
   if (randomize) {
-    for (let i = 0; i < count; i++) {
-      const chars = username.split("");
-      const maxDots = Math.min(3, chars.length - 1);
-      const numDots = Math.floor(Math.random() * maxDots) + 1;
+    const chars = cleanUsername.split("");
+    const maxDots = Math.min(3, chars.length - 1);
+    const seen = new Set<string>();
+    const maxAttempts = Math.max(20, count * 6);
+
+    for (
+      let attempt = 0;
+      attempt < maxAttempts && seen.size < count;
+      attempt++
+    ) {
+      const numDots = getSecureRandomInt(maxDots) + 1;
       const positions = new Set<number>();
 
       while (positions.size < numDots) {
-        const pos = Math.floor(Math.random() * (chars.length - 1)) + 1;
+        const pos = getSecureRandomInt(chars.length - 1) + 1;
         positions.add(pos);
       }
 
@@ -234,26 +298,33 @@ export function generateDotVariations(
         lastPos = pos;
       });
       result += chars.slice(lastPos).join("");
-      variations.push(result);
+
+      if (!seen.has(result)) {
+        seen.add(result);
+        variations.push(result);
+      }
     }
   } else {
-    const len = username.length;
+    const len = cleanUsername.length;
     for (let i = 1; i < len; i++) {
-      variations.push(`${username.slice(0, i)}.${username.slice(i)}`);
+      variations.push(`${cleanUsername.slice(0, i)}.${cleanUsername.slice(i)}`);
     }
 
-    if (username.length >= 4) {
+    if (cleanUsername.length >= 4) {
       for (let i = 1; i < len - 1; i++) {
         for (let j = i + 1; j < len; j++) {
           variations.push(
-            `${username.slice(0, i)}.${username.slice(i, j)}.${username.slice(j)}`,
+            `${cleanUsername.slice(0, i)}.${cleanUsername.slice(i, j)}.${cleanUsername.slice(j)}`,
           );
         }
       }
     }
   }
 
-  return [...new Set(variations)].slice(0, count);
+  const unique = [...new Set(variations)];
+  const withoutOriginal = unique.filter((item) => item !== username);
+  const candidates = withoutOriginal.length > 0 ? withoutOriginal : unique;
+  return candidates.slice(0, count);
 }
 
 /** Returns dot variations, or the original username when dots cannot be inserted. */
@@ -266,9 +337,37 @@ export function getDotVariationCandidates(
   return variations.length > 0 ? variations : [username];
 }
 
-/** Filters and sorts aliases by view mode, search query, tag, and sort order. */
-export function filterAliases(
-  aliases: Array<{ email: string; timestamp: number }>,
+export interface StoredAliasEntry {
+  email: string;
+  timestamp: number;
+  website?: string;
+  note?: string;
+}
+
+/** Merges favorite-only entries into history so starred aliases remain visible after rotation. */
+export function mergeFavoriteAliases<T extends StoredAliasEntry>(
+  recentAliases: T[],
+  favoriteEntries: Array<{ email: string; timestamp?: number; addedAt?: number }>,
+): T[] {
+  const byEmail = new Map<string, T>();
+  for (const alias of recentAliases) {
+    byEmail.set(alias.email, alias);
+  }
+
+  for (const fav of favoriteEntries) {
+    if (!fav?.email || byEmail.has(fav.email)) continue;
+    byEmail.set(fav.email, {
+      email: fav.email,
+      timestamp: fav.addedAt ?? fav.timestamp ?? 0,
+    } as T);
+  }
+
+  return Array.from(byEmail.values());
+}
+
+/** Filters and sorts aliases by view mode, search query (email/website/note), tag, and sort order. */
+export function filterAliases<T extends StoredAliasEntry>(
+  aliases: T[],
   opts: {
     viewMode: "all" | "favorites";
     favorites: string[];
@@ -276,7 +375,7 @@ export function filterAliases(
     filterTag: string;
     sortBy: "recent" | "alphabetical";
   },
-): Array<{ email: string; timestamp: number }> {
+): T[] {
   const normalizedSearchQuery = opts.searchQuery.trim().toLowerCase();
   const favoriteEmails = new Set(opts.favorites);
 
@@ -284,11 +383,18 @@ export function filterAliases(
     .filter((alias) => {
       if (opts.viewMode === "favorites" && !favoriteEmails.has(alias.email))
         return false;
-      if (
-        normalizedSearchQuery &&
-        !alias.email.toLowerCase().includes(normalizedSearchQuery)
-      )
-        return false;
+      if (normalizedSearchQuery) {
+        const matchesEmail = alias.email
+          .toLowerCase()
+          .includes(normalizedSearchQuery);
+        const matchesWebsite = alias.website
+          ?.toLowerCase()
+          .includes(normalizedSearchQuery);
+        const matchesNote = alias.note
+          ?.toLowerCase()
+          .includes(normalizedSearchQuery);
+        if (!matchesEmail && !matchesWebsite && !matchesNote) return false;
+      }
       if (opts.filterTag !== "all") {
         const tagMatch = alias.email.match(/\+([^@]+)@/);
         const emailTag = tagMatch ? tagMatch[1] : null;
@@ -301,6 +407,27 @@ export function filterAliases(
         ? b.timestamp - a.timestamp
         : a.email.localeCompare(b.email),
     );
+}
+
+/** Escapes a single CSV field safely. */
+function escapeCsvCell(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+/** Formats stored aliases into a safe CSV string with optional website and note columns. */
+export function formatAliasesCsv(aliases: StoredAliasEntry[]): string {
+  const rows = aliases.map((alias) => {
+    const isoDate = Number.isFinite(alias.timestamp)
+      ? new Date(alias.timestamp).toISOString()
+      : "";
+    return [
+      escapeCsvCell(alias.email),
+      escapeCsvCell(isoDate),
+      escapeCsvCell(alias.website || ""),
+      escapeCsvCell(alias.note || ""),
+    ].join(",");
+  });
+  return `Email,Created At,Website,Note\n${rows.join("\n")}`;
 }
 
 /** Extracts the unique plus-addressing tags used by a history collection. */

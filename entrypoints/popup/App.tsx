@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { AnimatedToastStack } from "src/components/motion/animated-toast-stack";
 import Button from "./components/Button";
 import PopupHeader from "../../src/components/alias/PopupHeader";
 import AccountSwitcher from "../../src/components/alias/AccountSwitcher";
+import CurrentSiteCard from "../../src/components/alias/CurrentSiteCard";
 import QRCode from "qrcode";
 import "./App.css";
 import Settings from "./components/Settings";
@@ -13,17 +14,37 @@ import HistorySection from "./components/HistorySection";
 import {
   getAccountStorageKey,
   filterAliasesForAccount,
-  isAliasForAccount,
+  formatAliasesCsv,
   generateAlias,
   filterAliases,
+  getAliasTags,
+  mergeFavoriteAliases,
+  sanitizeTag,
+  validateEmail,
   type RandomFormat,
+  type StoredAliasEntry,
 } from "./utils";
+import {
+  parseStoredAliases,
+  saveAliasesToAccountHistory,
+  updateAliasNoteInHistory,
+} from "src/services/aliasHistoryService";
+import {
+  getPreviousAliasForWebsite,
+  saveWebsiteAlias,
+} from "src/services/websiteAliasService";
+import {
+  deleteWebsiteRule,
+  getWebsiteRuleForUrl,
+  saveWebsiteRule,
+  WEBSITE_RULES_KEY,
+  type WebsiteRule,
+  type WebsiteRuleMode,
+} from "src/services/siteRulesService";
+import { normalizeHostname } from "src/utils/hostnameNormalizer";
 import { t } from "../../lib/i18n";
 
-interface Alias {
-  email: string;
-  timestamp: number;
-}
+type Alias = StoredAliasEntry;
 
 interface EmailAccount {
   id: string;
@@ -33,7 +54,9 @@ interface EmailAccount {
 }
 
 interface Favorite {
+  id?: string;
   email: string;
+  addedAt?: number;
   timestamp?: number;
 }
 
@@ -48,7 +71,7 @@ interface AppSettings {
   maxHistory: number;
   tags?: Record<string, number>;
   total?: number;
-  randomFormat?: "private-mail" | "alphanumeric" | "words" | "timestamp";
+  randomFormat?: RandomFormat;
   theme?: "light" | "dark" | "auto";
   showNotifications?: boolean;
 }
@@ -65,7 +88,7 @@ interface StorageResult {
   };
 }
 
-/** Popup root: alias generators, history, favorites, accounts, and settings. */
+/** Popup root: alias generators, website context, history, favorites, accounts, and settings. */
 function App() {
   /** Focuses an input once when it mounts (replaces autoFocus). */
   const focusOnMount = useCallback((el: HTMLInputElement | null) => {
@@ -76,7 +99,10 @@ function App() {
   const activeAccountEmailRef = useRef(baseEmail);
   const [customTag, setCustomTag] = useState("");
   const [recentAliases, setRecentAliases] = useState<Alias[]>([]);
+  const [favoriteEntries, setFavoriteEntries] = useState<Favorite[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showNotifications, setShowNotifications] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [maxRecent, setMaxRecent] = useState(20);
@@ -100,17 +126,41 @@ function App() {
   const [newAccountEmail, setNewAccountEmail] = useState("");
   const [newAccountLabel, setNewAccountLabel] = useState("");
   const [addAccountError, setAddAccountError] = useState("");
-  const [favorites, setFavorites] = useState<string[]>([]);
-  // Bulk delete
   const [isSelectMode, setIsSelectMode] = useState(false);
   const [selectedAliases, setSelectedAliases] = useState<Set<string>>(
     new Set(),
   );
-  // QR code modal
   const [qrAlias, setQrAlias] = useState<string | null>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
-  // Theme
   const [theme, setTheme] = useState<"light" | "dark" | "auto">("light");
+  const [activeTabId, setActiveTabId] = useState<number | null>(null);
+  const [activeTabUrl, setActiveTabUrl] = useState<string | null>(null);
+  const [sitePreviousAlias, setSitePreviousAlias] = useState<string | null>(
+    null,
+  );
+  const [activeSiteRule, setActiveSiteRule] = useState<WebsiteRule | null>(
+    null,
+  );
+
+  /** Displays a transient toast notification without premature dismissal from earlier timers. */
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(message);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const applyTheme = useCallback((nextTheme: "light" | "dark" | "auto") => {
     const prefersDark = window.matchMedia(
@@ -122,6 +172,44 @@ function App() {
     );
   }, []);
 
+  /** Refreshes active tab URL, previous website alias, and matching site rule. */
+  const refreshSiteContext = useCallback(
+    async (accountEmail: string, explicitUrl?: string | null) => {
+      let resolvedUrl = explicitUrl ?? activeTabUrl;
+      if (explicitUrl === undefined) {
+        try {
+          const tabs = await browser.tabs?.query?.({
+            active: true,
+            currentWindow: true,
+          });
+          const activeTab = tabs?.[0];
+          setActiveTabId(typeof activeTab?.id === "number" ? activeTab.id : null);
+          resolvedUrl = activeTab?.url || null;
+          setActiveTabUrl(resolvedUrl);
+        } catch {
+          setActiveTabId(null);
+          setActiveTabUrl(null);
+          resolvedUrl = null;
+        }
+      }
+
+      if (!resolvedUrl || !normalizeHostname(resolvedUrl)) {
+        setSitePreviousAlias(null);
+        setActiveSiteRule(null);
+        return;
+      }
+
+      const [prevAlias, rule] = await Promise.all([
+        getPreviousAliasForWebsite(accountEmail, resolvedUrl),
+        getWebsiteRuleForUrl(resolvedUrl),
+      ]);
+      if (activeAccountEmailRef.current !== accountEmail) return;
+      setSitePreviousAlias(prevAlias?.alias || null);
+      setActiveSiteRule(rule);
+    },
+    [activeTabUrl],
+  );
+
   /** Loads and repairs history and favorites for exactly one account. */
   const loadAccountData = useCallback(async (accountEmail: string) => {
     const historyKey = getAccountStorageKey(accountEmail, "gmail_alias_recent");
@@ -131,22 +219,21 @@ function App() {
       favoritesKey,
     ])) as Record<string, unknown>;
 
-    const storedHistory = Array.isArray(result[historyKey])
-      ? (result[historyKey] as Alias[])
+    const rawHistory = Array.isArray(result[historyKey])
+      ? result[historyKey]
       : [];
+    const parsedHistory = parseStoredAliases(rawHistory);
     const storedFavorites = Array.isArray(result[favoritesKey])
       ? (result[favoritesKey] as Favorite[])
       : [];
-    const accountHistory = filterAliasesForAccount(storedHistory, accountEmail);
+    const accountHistory = filterAliasesForAccount(parsedHistory, accountEmail);
     const accountFavorites = filterAliasesForAccount(
       storedFavorites,
       accountEmail,
     );
 
-    // A previous account-switch race could persist another account's entries.
-    // Repair those keys once they are loaded so old mixed data also disappears.
     const repairedData: Record<string, Alias[] | Favorite[]> = {};
-    if (accountHistory.length !== storedHistory.length) {
+    if (accountHistory.length !== rawHistory.length) {
       repairedData[historyKey] = accountHistory;
     }
     if (accountFavorites.length !== storedFavorites.length) {
@@ -156,9 +243,9 @@ function App() {
       await browser.storage.local.set(repairedData);
     }
 
-    // Ignore an obsolete read if the user switched again before it completed.
     if (activeAccountEmailRef.current !== accountEmail) return;
     setRecentAliases(accountHistory);
+    setFavoriteEntries(accountFavorites);
     setFavorites(accountFavorites.map((favorite) => favorite.email));
   }, []);
 
@@ -192,26 +279,41 @@ function App() {
       .then(async (result: StorageResult) => {
         let activeEmail = "your.email@gmail.com";
         let needsMigration = false;
+        let resolvedAccounts: EmailAccount[] = [];
 
-        // Load active email from email_accounts or fall back to base_email
-        if (result.email_accounts && Array.isArray(result.email_accounts)) {
-          const activeAccount = result.email_accounts.find(
-            (acc) => acc.isActive,
-          );
-          if (activeAccount) {
-            activeEmail = activeAccount.email;
-            activeAccountEmailRef.current = activeEmail;
-            setBaseEmail(activeEmail);
-          }
-        } else if (result.base_email) {
-          activeEmail = result.base_email;
+        if (
+          result.email_accounts &&
+          Array.isArray(result.email_accounts) &&
+          result.email_accounts.length > 0
+        ) {
+          resolvedAccounts = result.email_accounts;
+          const activeAccount =
+            resolvedAccounts.find((acc) => acc.isActive) || resolvedAccounts[0];
+          activeEmail = activeAccount.email;
           activeAccountEmailRef.current = activeEmail;
           setBaseEmail(activeEmail);
-          // Check if we need to migrate from old format
+          setEmailAccounts(resolvedAccounts);
+          setHasEmailAccounts(true);
+        } else if (result.base_email && validateEmail(result.base_email).isValid) {
+          activeEmail = result.base_email.trim();
+          activeAccountEmailRef.current = activeEmail;
+          setBaseEmail(activeEmail);
+          const migratedAccount: EmailAccount = {
+            id: "primary",
+            email: activeEmail,
+            label: activeEmail.split("@")[0] || "Primary",
+            isActive: true,
+          };
+          resolvedAccounts = [migratedAccount];
+          setEmailAccounts(resolvedAccounts);
+          setHasEmailAccounts(true);
           needsMigration = true;
+          await browser.storage.local.set({ email_accounts: resolvedAccounts });
+        } else {
+          setEmailAccounts([]);
+          setHasEmailAccounts(false);
         }
 
-        // Migrate old data format to new account-specific format if needed
         if (
           needsMigration &&
           (result.gmail_alias_recent || result.alias_stats || result.favorites)
@@ -223,7 +325,6 @@ function App() {
           const statsKey = getAccountStorageKey(activeEmail, "alias_stats");
           const favoritesKey = getAccountStorageKey(activeEmail, "favorites");
 
-          // Only migrate if account-specific data doesn't exist yet
           const accountData = await browser.storage.local.get([
             historyKey,
             statsKey,
@@ -244,6 +345,7 @@ function App() {
         }
 
         await loadAccountData(activeEmail);
+        await refreshSiteContext(activeEmail, undefined);
 
         if (result.app_settings) {
           setMaxRecent(result.app_settings.maxHistory || 20);
@@ -254,24 +356,12 @@ function App() {
           setTheme(savedTheme);
           applyTheme(savedTheme);
         }
-
-        // Load email accounts list
-        if (result.email_accounts && Array.isArray(result.email_accounts)) {
-          setEmailAccounts(result.email_accounts);
-          setHasEmailAccounts(result.email_accounts.length > 0);
-        } else if (result.base_email) {
-          // Legacy: has base_email but no email_accounts
-          setHasEmailAccounts(true);
-        } else {
-          // First time user
-          setHasEmailAccounts(false);
-        }
       });
-  }, [applyTheme, loadAccountData]);
+  }, [applyTheme, loadAccountData, refreshSiteContext]);
 
-  // Listen for settings changes
+  // Listen for settings, accounts, history, favorites, and rules changes
   useEffect(() => {
-    /** Syncs settings, accounts, and favorites state when extension storage changes. */
+    /** Syncs settings, accounts, rules, and favorites state when extension storage changes. */
     const handleStorageChange = async (
       changes: Record<string, { newValue?: unknown; oldValue?: unknown }>,
     ) => {
@@ -296,54 +386,78 @@ function App() {
         if (newAccounts) {
           setEmailAccounts(newAccounts);
           setHasEmailAccounts(newAccounts.length > 0);
-          // Update base email if active account changed
           const activeAccount = newAccounts.find((acc) => acc.isActive);
           if (activeAccount) {
             activeAccountEmailRef.current = activeAccount.email;
             setBaseEmail(activeAccount.email);
             await loadAccountData(activeAccount.email);
+            await refreshSiteContext(activeAccount.email);
+          } else if (newAccounts.length === 0) {
+            activeAccountEmailRef.current = "your.email@gmail.com";
+            setBaseEmail("your.email@gmail.com");
+            setRecentAliases([]);
+            setFavoriteEntries([]);
+            setFavorites([]);
+            setSitePreviousAlias(null);
           }
         }
       }
 
-      // Keep the popup synchronized when another extension surface saves history.
       const historyKey = getAccountStorageKey(baseEmail, "gmail_alias_recent");
       if (changes[historyKey]) {
-        const newHistory = Array.isArray(changes[historyKey].newValue)
-          ? (changes[historyKey].newValue as Alias[])
-          : [];
+        const newHistory = parseStoredAliases(changes[historyKey].newValue);
         setRecentAliases(filterAliasesForAccount(newHistory, baseEmail));
       }
 
-      // Listen for favorites changes
       const favoritesKey = getAccountStorageKey(baseEmail, "favorites");
       if (changes[favoritesKey]) {
         const newFavorites = changes[favoritesKey].newValue as
           | Favorite[]
           | undefined;
         if (newFavorites && Array.isArray(newFavorites)) {
-          const favEmails = filterAliasesForAccount(
-            newFavorites,
-            baseEmail,
-          ).map((favorite) => favorite.email);
-          setFavorites(favEmails);
+          const validFavs = filterAliasesForAccount(newFavorites, baseEmail);
+          setFavoriteEntries(validFavs);
+          setFavorites(validFavs.map((favorite) => favorite.email));
         } else {
+          setFavoriteEntries([]);
           setFavorites([]);
         }
+      }
+
+      const websiteMapKey = getAccountStorageKey(
+        baseEmail,
+        "website_alias_map",
+      );
+      if (changes[WEBSITE_RULES_KEY] || changes[websiteMapKey]) {
+        await refreshSiteContext(baseEmail);
       }
     };
 
     browser.storage.onChanged.addListener(handleStorageChange);
     return () => browser.storage.onChanged.removeListener(handleStorageChange);
-  }, [baseEmail, loadAccountData]);
+  }, [applyTheme, baseEmail, loadAccountData, refreshSiteContext]);
 
-  // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, filterTag, viewMode, sortBy]);
 
-  // Modals are absolutely positioned against the document (popups have no stable viewport),
-  // so scroll to top when one opens or it can render off-screen below the fold.
+  const tagSourceAliases = useMemo(
+    () => mergeFavoriteAliases(recentAliases, favoriteEntries),
+    [recentAliases, favoriteEntries],
+  );
+
+  const availableTags = useMemo(
+    () => getAliasTags(tagSourceAliases),
+    [tagSourceAliases],
+  );
+
+  useEffect(() => {
+    if (filterTag === "all") return;
+    if (!availableTags.includes(filterTag)) {
+      setFilterTag("all");
+    }
+  }, [availableTags, filterTag]);
+
   useEffect(() => {
     if (isSettingsOpen || qrAlias) {
       window.scrollTo(0, 0);
@@ -352,92 +466,41 @@ function App() {
 
   // Keyboard shortcuts
   useEffect(() => {
+    /** Handles global popup shortcuts for opening settings and closing active modals. */
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl/Cmd + K to open settings
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         setIsSettingsOpen(true);
       }
-      // Escape to close settings
-      if (e.key === "Escape" && isSettingsOpen) {
-        setIsSettingsOpen(false);
+      if (e.key === "Escape") {
+        if (qrAlias) {
+          setQrAlias(null);
+        } else if (isSettingsOpen) {
+          setIsSettingsOpen(false);
+        }
       }
     };
 
     globalThis.addEventListener("keydown", handleKeyDown);
     return () => globalThis.removeEventListener("keydown", handleKeyDown);
-  }, [isSettingsOpen]);
+  }, [isSettingsOpen, qrAlias]);
 
-  /** Increments the total and per-tag counters for the given generated emails. */
-  const updateStats = async (emails: string[], accountEmail: string) => {
-    // Use account-specific stats key
-    const statsKey = getAccountStorageKey(accountEmail, "alias_stats");
-    const result = (await browser.storage.local.get(statsKey)) as Record<
-      string,
-      { total: number; tags: Record<string, number> } | undefined
-    >;
-    const stats = result[statsKey] || { total: 0, tags: {} };
-
-    stats.total = (stats.total || 0) + emails.length;
-    stats.tags = stats.tags || {};
-
-    emails.forEach((email) => {
-      // Extract tag from email (only if it has + addressing)
-      const tagMatch = email.match(/\+([^@]+)@/);
-      if (tagMatch) {
-        const tag = tagMatch[1];
-        stats.tags[tag] = (stats.tags[tag] || 0) + 1;
-      }
-    });
-
-    await browser.storage.local.set({ [statsKey]: stats });
-  };
-
-  // Batched save: computes the merged list and stats totals once, avoiding the
-  // stale-closure / lost-update race that happens when saveRecentAlias is called
-  // N times in a tight loop (e.g. "Copy All").
-  const saveRecentAliases = async (emails: string[]) => {
+  /** Saves generated aliases atomically to account-scoped history and stats. */
+  const saveRecentAliases = async (emails: string[], website?: string) => {
     const accountEmail = activeAccountEmailRef.current;
-    const uniqueEmails = [
-      ...new Set(
-        emails.filter(
-          (email) => email && isAliasForAccount(email, accountEmail),
-        ),
-      ),
-    ];
-    if (uniqueEmails.length === 0) return;
-
-    const historyKey = getAccountStorageKey(accountEmail, "gmail_alias_recent");
-    const historyResult = await browser.storage.local.get(historyKey);
-    const storedHistory = Array.isArray(historyResult[historyKey])
-      ? (historyResult[historyKey] as Alias[])
-      : [];
-    const accountHistory = filterAliasesForAccount(storedHistory, accountEmail);
-
-    const now = Date.now();
-    const newAliases: Alias[] = uniqueEmails.map((email, i) => ({
-      email,
-      timestamp: now - i,
-    }));
-    const newEmailSet = new Set(uniqueEmails);
-
-    const updated = [
-      ...newAliases,
-      ...accountHistory.filter((a) => !newEmailSet.has(a.email)),
-    ].slice(0, maxRecent);
-
-    await Promise.all([
-      browser.storage.local.set({ [historyKey]: updated }),
-      updateStats(uniqueEmails, accountEmail),
-    ]);
-
-    if (activeAccountEmailRef.current === accountEmail) {
+    const updated = await saveAliasesToAccountHistory(emails, {
+      maxRecent,
+      accountEmail,
+      website,
+    });
+    if (updated && activeAccountEmailRef.current === accountEmail) {
       setRecentAliases(updated);
     }
   };
 
   /** Saves a single alias to recent history. */
-  const saveRecentAlias = (email: string) => saveRecentAliases([email]);
+  const saveRecentAlias = (email: string, website?: string) =>
+    saveRecentAliases([email], website);
 
   // QR code: draw when alias changes
   useEffect(() => {
@@ -450,13 +513,12 @@ function App() {
           });
         } catch {
           if (showNotifications) {
-            setToastMessage(t("toastQrFailed"));
-            setTimeout(() => setToastMessage(null), 2000);
+            showToast(t("toastQrFailed"));
           }
         }
       })();
     }
-  }, [qrAlias, showNotifications]);
+  }, [qrAlias, showNotifications, showToast]);
 
   /** Triggers a browser download for the given file content. */
   const downloadFile = (
@@ -475,20 +537,28 @@ function App() {
 
   /** Exports recent aliases as a CSV or JSON download. */
   const exportAliases = (format: "csv" | "json") => {
-    if (recentAliases.length === 0) return;
+    const exportSource =
+      viewMode === "favorites"
+        ? mergeFavoriteAliases(recentAliases, favoriteEntries).filter((a) =>
+            favorites.includes(a.email),
+          )
+        : recentAliases;
+    if (exportSource.length === 0) return;
+
     if (format === "csv") {
-      const rows = recentAliases.map(
-        (a) => `"${a.email}","${new Date(a.timestamp).toISOString()}"`,
-      );
       downloadFile(
         `aliases-${Date.now()}.csv`,
         "text/csv",
-        `Email,Created At\n${rows.join("\n")}`,
+        formatAliasesCsv(exportSource),
       );
     } else {
-      const data = recentAliases.map((a) => ({
+      const data = exportSource.map((a) => ({
         email: a.email,
-        createdAt: new Date(a.timestamp).toISOString(),
+        createdAt: Number.isFinite(a.timestamp)
+          ? new Date(a.timestamp).toISOString()
+          : "",
+        ...(a.website ? { website: a.website } : {}),
+        ...(a.note ? { note: a.note } : {}),
       }));
       downloadFile(
         `aliases-${Date.now()}.json`,
@@ -497,8 +567,7 @@ function App() {
       );
     }
     if (showNotifications) {
-      setToastMessage(t("toastExportedAliases", String(recentAliases.length)));
-      setTimeout(() => setToastMessage(null), 2000);
+      showToast(t("toastExportedAliases", String(exportSource.length)));
     }
   };
 
@@ -516,13 +585,11 @@ function App() {
       browser.storage.local.get(statsKey),
     ]);
 
-    // Remove deleted emails from favorites
     const currentFavs = (favResult[favoritesKey] as Favorite[]) || [];
     const updatedFavs = currentFavs.filter(
       (f: Favorite) => !selectedAliases.has(f.email),
     );
 
-    // Decrement stats: total and per-tag counts
     const stats = (statsResult[statsKey] as {
       total: number;
       tags: Record<string, number>;
@@ -534,7 +601,6 @@ function App() {
         tags[match[1]] = Math.max(0, tags[match[1]] - 1);
       }
     });
-    // Drop tags whose count reached zero
     const remainingTags = Object.fromEntries(
       Object.entries(tags).filter(([, tagCount]) => tagCount > 0),
     );
@@ -549,12 +615,12 @@ function App() {
       [statsKey]: updatedStats,
     });
 
+    setFavoriteEntries(updatedFavs);
     setFavorites(updatedFavs.map((f: Favorite) => f.email));
     setSelectedAliases(new Set());
     setIsSelectMode(false);
     if (showNotifications) {
-      setToastMessage(t("toastDeletedAliases", String(count)));
-      setTimeout(() => setToastMessage(null), 2000);
+      showToast(t("toastDeletedAliases", String(count)));
     }
   };
 
@@ -571,21 +637,17 @@ function App() {
     });
   };
 
-  /** Clears all history, favorites, and stats for the active account. */
+  /** Clears recent history and stats for the active account while preserving favorites. */
   const clearHistory = async () => {
     setRecentAliases([]);
-    setFavorites([]);
     const historyKey = getAccountStorageKey(baseEmail, "gmail_alias_recent");
-    const favoritesKey = getAccountStorageKey(baseEmail, "favorites");
     const statsKey = getAccountStorageKey(baseEmail, "alias_stats");
     await browser.storage.local.set({
       [historyKey]: [],
-      [favoritesKey]: [],
       [statsKey]: { total: 0, tags: {} },
     });
     if (showNotifications) {
-      setToastMessage(t("toastHistoryCleared"));
-      setTimeout(() => setToastMessage(null), 2000);
+      showToast(t("toastHistoryCleared"));
     }
   };
 
@@ -597,13 +659,11 @@ function App() {
 
     const exists = currentFavs.find((f: Favorite) => f.email === email);
 
-    let updated;
+    let updated: Favorite[];
     if (exists) {
-      // Remove from favorites
       updated = currentFavs.filter((f: Favorite) => f.email !== email);
     } else {
-      // Add to favorites
-      const newFav = {
+      const newFav: Favorite = {
         id: Date.now().toString(),
         email,
         addedAt: Date.now(),
@@ -613,32 +673,106 @@ function App() {
 
     await browser.storage.local.set({ [favoritesKey]: updated });
 
-    const favEmails = updated.map((f: Favorite) => f.email);
-    setFavorites(favEmails);
+    setFavoriteEntries(updated);
+    setFavorites(updated.map((f: Favorite) => f.email));
     if (showNotifications) {
-      setToastMessage(
-        exists ? t("toastFavoriteRemoved") : t("toastFavoriteAdded"),
-      );
-      setTimeout(() => setToastMessage(null), 2000);
+      showToast(exists ? t("toastFavoriteRemoved") : t("toastFavoriteAdded"));
+    }
+  };
+
+  /** Updates a personal note attached to an alias in recent history. */
+  const handleUpdateAliasNote = async (email: string, note: string) => {
+    const updated = await updateAliasNoteInHistory(baseEmail, email, note);
+    setRecentAliases(updated);
+    if (showNotifications) {
+      showToast(t("toastNoteSaved"));
     }
   };
 
   /** Copies an alias to the clipboard and records it in recent history. */
-  const copyToClipboard = async (email: string) => {
+  const copyToClipboard = async (email: string, website?: string) => {
     try {
       await navigator.clipboard.writeText(email);
       if (showNotifications) {
-        setToastMessage(t("toastCopiedEmail", email));
+        showToast(t("toastCopiedEmail", email));
       }
-      saveRecentAlias(email);
-      setTimeout(() => {
-        setToastMessage(null);
-      }, 2000);
+      await saveRecentAlias(email, website);
+      if (website) {
+        await saveWebsiteAlias(baseEmail, website, email);
+        setSitePreviousAlias(email);
+      }
     } catch {
       if (showNotifications) {
-        setToastMessage(t("toastCopyFailed"));
-        setTimeout(() => setToastMessage(null), 2000);
+        showToast(t("toastCopyFailed"));
       }
+    }
+  };
+
+  /** Copies and fills an alias into the active browser tab's detected email field. */
+  const fillAliasOnActiveTab = async (
+    alias: string,
+    website?: string,
+  ): Promise<boolean> => {
+    const targetWebsite =
+      website || (activeTabUrl ? normalizeHostname(activeTabUrl) || undefined : undefined);
+
+    try {
+      await navigator.clipboard.writeText(alias);
+    } catch {
+      // Clipboard failure should not block page autofill.
+    }
+
+    await saveRecentAlias(alias, targetWebsite);
+    if (targetWebsite) {
+      await saveWebsiteAlias(baseEmail, targetWebsite, alias);
+      setSitePreviousAlias(alias);
+    }
+
+    if (activeTabId !== null) {
+      try {
+        const response = (await browser.tabs.sendMessage(activeTabId, {
+          action: "fillEmail",
+          email: alias,
+        })) as { filled?: boolean } | undefined;
+        if (response?.filled !== false) {
+          if (showNotifications) {
+            showToast(t("toastFilledEmail", alias));
+          }
+          return true;
+        }
+      } catch {
+        // Content script may not be active on the current tab.
+      }
+    }
+
+    if (showNotifications) {
+      showToast(t("toastCopiedNoField", alias));
+    }
+    return false;
+  };
+
+  /** Saves a website rule from the current-website popup card. */
+  const handleSaveSiteRule = async (input: {
+    site: string;
+    tag: string;
+    mode: WebsiteRuleMode;
+  }) => {
+    const saved = await saveWebsiteRule(input);
+    if (saved) {
+      setActiveSiteRule(saved);
+      if (showNotifications) {
+        showToast(t("toastRuleSaved"));
+      }
+    }
+    return saved;
+  };
+
+  /** Deletes a website rule from the current-website popup card. */
+  const handleDeleteSiteRule = async (site: string) => {
+    await deleteWebsiteRule(site);
+    setActiveSiteRule(null);
+    if (showNotifications) {
+      showToast(t("toastRuleDeleted"));
     }
   };
 
@@ -646,16 +780,17 @@ function App() {
   const handlePresetClick = (tag: string) => {
     const alias = generateAlias(baseEmail, tag);
     if (alias) {
-      copyToClipboard(alias);
+      void copyToClipboard(alias);
     }
   };
 
-  /** Generates and copies an alias from the custom tag input. */
+  /** Generates and copies an alias from the sanitized custom tag input. */
   const handleCustomGenerate = () => {
-    if (!customTag.trim()) return;
-    const alias = generateAlias(baseEmail, customTag.trim());
+    const tag = sanitizeTag(customTag);
+    if (!tag) return;
+    const alias = generateAlias(baseEmail, tag);
     if (alias) {
-      copyToClipboard(alias);
+      void copyToClipboard(alias);
       setCustomTag("");
     }
   };
@@ -671,36 +806,43 @@ function App() {
   const handleAddAccount = async () => {
     setAddAccountError("");
 
-    if (!newAccountEmail.trim()) {
+    let email = newAccountEmail.trim();
+    if (!email) {
       setAddAccountError(t("errorEnterEmail"));
       return;
     }
 
-    if (!newAccountEmail.includes("@")) {
+    if (!email.includes("@")) {
+      email += "@gmail.com";
+    }
+
+    if (!validateEmail(email).isValid) {
       setAddAccountError(t("errorInvalidEmail"));
       return;
     }
 
-    // Check if email already exists
     const emailExists = emailAccounts.some(
-      (acc) => acc.email.toLowerCase() === newAccountEmail.trim().toLowerCase(),
+      (acc) => acc.email.toLowerCase() === email.toLowerCase(),
     );
     if (emailExists) {
       setAddAccountError(t("errorAccountExists"));
       return;
     }
 
-    const newAccount = {
+    const isFirst = emailAccounts.length === 0;
+    const newAccount: EmailAccount = {
       id: Date.now().toString(),
-      email: newAccountEmail.trim(),
-      label: newAccountLabel.trim() || `Account ${emailAccounts.length + 1}`,
-      isActive: false, // Don't auto-switch to new account
+      email,
+      label: newAccountLabel.trim() || email.split("@")[0],
+      isActive: isFirst,
     };
 
     const updatedAccounts = [...emailAccounts, newAccount];
-    await browser.storage.local.set({ email_accounts: updatedAccounts });
+    await browser.storage.local.set({
+      email_accounts: updatedAccounts,
+      ...(isFirst ? { base_email: newAccount.email } : {}),
+    });
 
-    // Initialize empty storage for new account
     const historyKey = getAccountStorageKey(
       newAccount.email,
       "gmail_alias_recent",
@@ -720,19 +862,35 @@ function App() {
     setShowAddAccount(false);
 
     if (showNotifications) {
-      setToastMessage(t("toastAccountAdded", newAccount.label));
-      setTimeout(() => setToastMessage(null), 2000);
+      showToast(t("toastAccountAdded", newAccount.label));
     }
   };
 
-  // Compute outside IIFE so bulk-delete bar can reference it
-  const filteredAliases = filterAliases(recentAliases, {
+  const aliasesForView = useMemo(
+    () =>
+      viewMode === "favorites"
+        ? mergeFavoriteAliases(recentAliases, favoriteEntries)
+        : recentAliases,
+    [favoriteEntries, recentAliases, viewMode],
+  );
+
+  const filteredAliases = filterAliases(aliasesForView, {
     viewMode,
     favorites,
     searchQuery,
     filterTag,
     sortBy,
   });
+
+  const canFillActiveTab = Boolean(
+    activeTabId !== null && activeTabUrl && normalizeHostname(activeTabUrl),
+  );
+
+  const currentAccountEmailForSite =
+    activeSiteRule?.accountEmail &&
+    validateEmail(activeSiteRule.accountEmail).isValid
+      ? activeSiteRule.accountEmail
+      : baseEmail;
 
   // skipcq: JS-0415
   return (
@@ -774,6 +932,7 @@ function App() {
                   activeAccountEmailRef.current = selectedEmail;
                   setBaseEmail(selectedEmail);
                   setRecentAliases([]);
+                  setFavoriteEntries([]);
                   setFavorites([]);
                   setGeneratedRandomList([]);
                   setIsSelectMode(false);
@@ -791,7 +950,10 @@ function App() {
                     email_accounts: updated,
                     base_email: selectedEmail,
                   });
-                  await loadAccountData(selectedEmail);
+                  await Promise.all([
+                    loadAccountData(selectedEmail),
+                    refreshSiteContext(selectedEmail),
+                  ]);
                 }}
                 onNewAccountEmailChange={(value) => {
                   setNewAccountEmail(value);
@@ -799,8 +961,9 @@ function App() {
                 }}
                 onNewAccountLabelChange={setNewAccountLabel}
                 onNewAccountBlur={() => {
-                  if (newAccountEmail && !newAccountEmail.includes("@")) {
-                    setNewAccountEmail(`${newAccountEmail}@gmail.com`);
+                  const trimmed = newAccountEmail.trim();
+                  if (trimmed && !trimmed.includes("@")) {
+                    setNewAccountEmail(`${trimmed}@gmail.com`);
                   }
                 }}
                 onAddAccount={handleAddAccount}
@@ -810,6 +973,18 @@ function App() {
                   setNewAccountLabel("");
                   setAddAccountError("");
                 }}
+              />
+
+              <CurrentSiteCard
+                activeUrl={activeTabUrl}
+                activeEmail={currentAccountEmailForSite}
+                previousAlias={sitePreviousAlias}
+                activeRule={activeSiteRule}
+                customPresets={customPresets}
+                onCopyAlias={copyToClipboard}
+                onFillAlias={fillAliasOnActiveTab}
+                onSaveRule={handleSaveSiteRule}
+                onDeleteRule={handleDeleteSiteRule}
               />
 
               {/* Unified Email Alias Generator */}
@@ -827,11 +1002,14 @@ function App() {
                 setRandomEmailCount={setRandomEmailCount}
                 customPresets={customPresets}
                 showNotifications={showNotifications}
+                canFillActiveTab={canFillActiveTab}
                 copyToClipboard={copyToClipboard}
+                onFillAlias={fillAliasOnActiveTab}
                 handleCustomGenerate={handleCustomGenerate}
                 handleKeyPress={handleKeyPress}
                 handlePresetClick={handlePresetClick}
                 saveRecentAliases={saveRecentAliases}
+                showToast={showToast}
                 setToastMessage={setToastMessage}
               />
 
@@ -855,11 +1033,15 @@ function App() {
                 selectedAliases={selectedAliases}
                 setSelectedAliases={setSelectedAliases}
                 filteredAliases={filteredAliases}
+                availableTags={availableTags}
+                canFillActiveTab={canFillActiveTab}
                 exportAliases={exportAliases}
                 deleteSelected={deleteSelected}
                 toggleSelectAlias={toggleSelectAlias}
                 toggleFavorite={toggleFavorite}
                 copyToClipboard={copyToClipboard}
+                onFillAlias={fillAliasOnActiveTab}
+                onUpdateNote={handleUpdateAliasNote}
                 setQrAlias={setQrAlias}
               />
 
@@ -907,7 +1089,7 @@ function App() {
             </p>
             <div className="flex gap-2">
               <Button
-                onClick={() => copyToClipboard(qrAlias)}
+                onClick={() => void copyToClipboard(qrAlias)}
                 className="rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 {t("copy")}
