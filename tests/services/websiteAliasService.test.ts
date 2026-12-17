@@ -58,9 +58,8 @@ function getMockAccountStorageKey(email: string, suffix: string): string {
 async function createPopupUtilsMock(
   importOriginal: ImportOriginal,
 ): Promise<typeof import("../../entrypoints/popup/utils")> {
-  const original = await importOriginal<
-    typeof import("../../entrypoints/popup/utils")
-  >();
+  const original =
+    await importOriginal<typeof import("../../entrypoints/popup/utils")>();
 
   return {
     ...original,
@@ -238,9 +237,7 @@ describe("websiteAliasService", () => {
         "https://github.com",
       );
 
-      expect(suggestions).toContain(
-        "nguyen.minh.hoang+github@rivercrane.vn",
-      );
+      expect(suggestions).toContain("nguyen.minh.hoang+github@rivercrane.vn");
       for (const suggestion of suggestions) {
         expect(suggestion).toMatch(/@rivercrane\.vn$/);
       }

@@ -80,9 +80,7 @@ describe("Settings", () => {
     ];
     mockStorage[statsKey] = { total: 1, tags: { shop: 1 } };
 
-    render(
-      <Settings isOpen onClose={vi.fn()} onClearHistory={vi.fn()} />,
-    );
+    render(<Settings isOpen onClose={vi.fn()} onClearHistory={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "accounts" }));
 

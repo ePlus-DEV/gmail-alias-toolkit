@@ -65,10 +65,7 @@ describe("CurrentSiteCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /generateAndFill/i }));
     await waitFor(() => {
-      expect(onFillAlias).toHaveBeenCalledWith(
-        "me+github@gmail.com",
-        "github",
-      );
+      expect(onFillAlias).toHaveBeenCalledWith("me+github@gmail.com", "github");
     });
 
     fireEvent.click(screen.getByRole("button", { name: "saveSiteRule" }));

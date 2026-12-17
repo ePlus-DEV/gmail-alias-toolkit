@@ -22,10 +22,7 @@ export function normalizeHostname(urlOrHostname: string): string | null {
   }
 
   const value = urlOrHostname.toLowerCase().trim();
-  if (
-    /^[a-z][a-z0-9+.-]*:\/\//i.test(value) &&
-    !/^https?:\/\//i.test(value)
-  ) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) && !/^https?:\/\//i.test(value)) {
     return null;
   }
   if (

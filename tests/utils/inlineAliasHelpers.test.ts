@@ -31,9 +31,10 @@ describe("inlineAliasHelpers", () => {
   });
 
   it("preserves Workspace domains for googlemail trick", () => {
-    expect(
-      generateQuickTricks("alice@company.com", "googlemail", 2),
-    ).toEqual(["a.lice@company.com", "al.ice@company.com"]);
+    expect(generateQuickTricks("alice@company.com", "googlemail", 2)).toEqual([
+      "a.lice@company.com",
+      "al.ice@company.com",
+    ]);
 
     expect(generateQuickTricks("alice@gmail.com", "googlemail", 1)).toEqual([
       "a.lice@googlemail.com",

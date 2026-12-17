@@ -33,7 +33,8 @@ const UPDATE_PROMPT_COPY: Record<string, UpdatePromptCopy> = {
     title: "Update verfügbar",
     available:
       "Du verwendest v{current}. Version v{latest} ist im Browser-Store verfügbar.",
-    ready: "Version v{latest} wurde heruntergeladen und kann angewendet werden.",
+    ready:
+      "Version v{latest} wurde heruntergeladen und kann angewendet werden.",
     checkNow: "Prüfen und aktualisieren",
     applyNow: "Update anwenden",
     later: "Später",
@@ -141,8 +142,7 @@ const UPDATE_PROMPT_COPY: Record<string, UpdatePromptCopy> = {
   },
   zh_cn: {
     title: "有可用更新",
-    available:
-      "你正在使用 v{current}。浏览器扩展商店已提供 v{latest}。",
+    available: "你正在使用 v{current}。浏览器扩展商店已提供 v{latest}。",
     ready: "v{latest} 已下载完成，可以立即应用。",
     checkNow: "检查并更新",
     applyNow: "应用更新",
@@ -153,9 +153,7 @@ const UPDATE_PROMPT_COPY: Record<string, UpdatePromptCopy> = {
 
 /** Resolves update copy for the active browser UI locale. */
 export function getUpdatePromptCopy(locale?: string): UpdatePromptCopy {
-  const resolvedLocale = (
-    locale ?? browser.i18n.getUILanguage?.() ?? "en"
-  )
+  const resolvedLocale = (locale ?? browser.i18n.getUILanguage?.() ?? "en")
     .toLowerCase()
     .replace("-", "_");
   const baseLocale = resolvedLocale.split("_")[0];

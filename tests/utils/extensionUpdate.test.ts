@@ -20,9 +20,9 @@ describe("extension update versions", () => {
     expect(compareExtensionVersions("1.3.2", "1.3.2-beta.1")).toBeGreaterThan(
       0,
     );
-    expect(compareExtensionVersions("1.3.2-beta.2", "1.3.2-beta.10")).toBeLessThan(
-      0,
-    );
+    expect(
+      compareExtensionVersions("1.3.2-beta.2", "1.3.2-beta.10"),
+    ).toBeLessThan(0);
     expect(isExtensionVersionNewer("1.4.0", "1.3.2")).toBe(true);
     expect(isExtensionVersionNewer("1.3.2", "1.3.2")).toBe(false);
   });
@@ -91,7 +91,9 @@ describe("extension update checks", () => {
       lastCheckedAt: now,
     });
 
-    expect(markExtensionUpdateReady(available, "1.4.0", now + 10)).toMatchObject({
+    expect(
+      markExtensionUpdateReady(available, "1.4.0", now + 10),
+    ).toMatchObject({
       status: "ready",
       availableVersion: "1.4.0",
       lastCheckedAt: now + 10,
@@ -129,7 +131,9 @@ describe("extension update prompt visibility", () => {
 
   it("shows only for a newer Store version", () => {
     expect(shouldShowExtensionUpdatePrompt(available, "1.3.2", now)).toBe(true);
-    expect(shouldShowExtensionUpdatePrompt(available, "1.4.0", now)).toBe(false);
+    expect(shouldShowExtensionUpdatePrompt(available, "1.4.0", now)).toBe(
+      false,
+    );
     expect(
       shouldShowExtensionUpdatePrompt(
         { status: "idle", availableVersion: "1.4.0" },
@@ -153,11 +157,7 @@ describe("extension update prompt visibility", () => {
       ),
     ).toBe(true);
     expect(
-      shouldShowExtensionUpdatePrompt(
-        snoozed,
-        "1.3.2",
-        now + UPDATE_SNOOZE_MS,
-      ),
+      shouldShowExtensionUpdatePrompt(snoozed, "1.3.2", now + UPDATE_SNOOZE_MS),
     ).toBe(true);
   });
 });

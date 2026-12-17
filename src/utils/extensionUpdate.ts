@@ -4,9 +4,7 @@ export const UPDATE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type ExtensionUpdateStatus = "idle" | "available" | "ready";
 export type RuntimeUpdateCheckStatus =
-  | "throttled"
-  | "no_update"
-  | "update_available";
+  "throttled" | "no_update" | "update_available";
 
 export interface RuntimeUpdateCheckResult {
   status: RuntimeUpdateCheckStatus;
