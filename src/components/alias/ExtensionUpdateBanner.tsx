@@ -1,85 +1,90 @@
 import { Download, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { browser } from "wxt/browser";
 import {
   formatUpdatePromptCopy,
   getUpdatePromptCopy,
 } from "src/i18n/updatePrompt";
 import {
   applyRuntimeUpdateCheckResult,
+  clearInstalledUpdate,
   EXTENSION_UPDATE_STORAGE_KEY,
   type ExtensionUpdateState,
-  isExtensionVersionNewer,
-  markExtensionUpdateReady,
   normalizeExtensionUpdateState,
-  type RuntimeUpdateCheckResult,
+  normalizeRuntimeUpdateCheckResult,
+  persistReadyExtensionUpdate,
+  readStoredExtensionUpdateState,
+  type RuntimeManifestLike,
+  shouldAttemptStoreUpdateCheck,
   shouldCheckForExtensionUpdate,
   shouldShowExtensionUpdatePrompt,
   snoozeExtensionUpdate,
+  writeStoredExtensionUpdateState,
 } from "src/utils/extensionUpdate";
 
 interface RuntimeUpdateApi {
-  getManifest(): { version: string };
+  getManifest(): RuntimeManifestLike;
   reload(): void;
-  requestUpdateCheck?: () => Promise<RuntimeUpdateCheckResult>;
+  requestUpdateCheck?: () => Promise<unknown>;
   onUpdateAvailable?: {
     addListener(listener: (details: { version: string }) => void): void;
     removeListener(listener: (details: { version: string }) => void): void;
   };
 }
 
-const updateRuntime = browser.runtime as unknown as RuntimeUpdateApi;
 let activeUpdateCheck: Promise<ExtensionUpdateState> | null = null;
 
-/** Reads and validates the locally cached update prompt state. */
-async function readUpdateState(): Promise<ExtensionUpdateState> {
-  const result = await browser.storage.local.get(EXTENSION_UPDATE_STORAGE_KEY);
-  return normalizeExtensionUpdateState(result[EXTENSION_UPDATE_STORAGE_KEY]);
+/** Resolves the active runtime object while honoring test globals. */
+function getRuntimeUpdateApi(): RuntimeUpdateApi | undefined {
+  const globalBrowser = (
+    globalThis as { browser?: { runtime?: RuntimeUpdateApi } }
+  ).browser;
+  return (
+    globalBrowser?.runtime ??
+    (browser?.runtime as unknown as RuntimeUpdateApi | undefined)
+  );
 }
 
-/** Persists one update prompt state for all extension surfaces. */
-async function writeUpdateState(state: ExtensionUpdateState): Promise<void> {
-  await browser.storage.local.set({ [EXTENSION_UPDATE_STORAGE_KEY]: state });
-}
-
-/** Removes a cached prompt after the installed extension has caught up. */
-function clearInstalledUpdate(
-  state: ExtensionUpdateState,
-  installedVersion: string,
-): ExtensionUpdateState {
-  if (
-    state.availableVersion &&
-    !isExtensionVersionNewer(state.availableVersion, installedVersion)
-  ) {
-    return { status: "idle", lastCheckedAt: state.lastCheckedAt };
-  }
-  return state;
+/** Resolves storage change event emitter while honoring test globals. */
+function getStorageOnChanged() {
+  const globalBrowser = (
+    globalThis as {
+      browser?: { storage?: { onChanged?: typeof browser.storage.onChanged } };
+    }
+  ).browser;
+  return globalBrowser?.storage?.onChanged ?? browser?.storage?.onChanged;
 }
 
 /** Requests a Store-backed browser update check with a shared in-flight guard. */
 async function checkBrowserStoreForUpdate(
   installedVersion: string,
+  manifest: RuntimeManifestLike,
   force = false,
 ): Promise<ExtensionUpdateState> {
   const existing = clearInstalledUpdate(
-    await readUpdateState(),
+    await readStoredExtensionUpdateState(),
     installedVersion,
   );
   const now = Date.now();
+  const runtime = getRuntimeUpdateApi();
 
+  if (!shouldAttemptStoreUpdateCheck(manifest, Boolean(runtime?.requestUpdateCheck))) {
+    return existing;
+  }
   if (!shouldCheckForExtensionUpdate(existing, now, force)) return existing;
-  if (!updateRuntime.requestUpdateCheck) return existing;
   if (activeUpdateCheck) return activeUpdateCheck;
 
   activeUpdateCheck = (async () => {
     try {
-      const result = await updateRuntime.requestUpdateCheck?.();
+      const rawResult = await runtime?.requestUpdateCheck?.();
+      const result = normalizeRuntimeUpdateCheckResult(rawResult);
       if (!result) return existing;
 
       const nextState = clearInstalledUpdate(
         applyRuntimeUpdateCheckResult(existing, result, now),
         installedVersion,
       );
-      await writeUpdateState(nextState);
+      await writeStoredExtensionUpdateState(nextState);
       return nextState;
     } catch {
       return existing;
@@ -93,8 +98,14 @@ async function checkBrowserStoreForUpdate(
 
 /** Compact Store update prompt shown below the popup header. */
 export default function ExtensionUpdateBanner() {
-  const installedVersion = updateRuntime.getManifest().version;
+  const runtime = getRuntimeUpdateApi();
+  const manifest: RuntimeManifestLike = runtime?.getManifest?.() ?? {
+    version: "0.0.0",
+  };
+  const installedVersion = manifest.version;
+  const manifestUpdateUrl = manifest.update_url;
   const copy = useMemo(() => getUpdatePromptCopy(), []);
+  const mountedRef = useRef(true);
   const [updateState, setUpdateState] = useState<ExtensionUpdateState>({
     status: "idle",
   });
@@ -104,34 +115,38 @@ export default function ExtensionUpdateBanner() {
   const syncState = useCallback(
     async (nextState: ExtensionUpdateState) => {
       const usableState = clearInstalledUpdate(nextState, installedVersion);
-      setUpdateState(usableState);
-      if (usableState !== nextState) await writeUpdateState(usableState);
+      if (mountedRef.current) setUpdateState(usableState);
+      if (usableState !== nextState) {
+        await writeStoredExtensionUpdateState(usableState);
+      }
     },
     [installedVersion],
   );
 
   useEffect(() => {
-    let active = true;
+    mountedRef.current = true;
+    const runtimeApi = getRuntimeUpdateApi();
+    const onChanged = getStorageOnChanged();
 
     /** Loads cached update state and performs an initial Store update check. */
     const initialize = async () => {
-      const storedState = await readUpdateState();
-      if (active) await syncState(storedState);
+      const storedState = await readStoredExtensionUpdateState();
+      if (mountedRef.current) await syncState(storedState);
 
-      const checkedState = await checkBrowserStoreForUpdate(installedVersion);
-      if (active) await syncState(checkedState);
+      const checkedState = await checkBrowserStoreForUpdate(installedVersion, {
+        version: installedVersion,
+        update_url: manifestUpdateUrl,
+      });
+      if (mountedRef.current) await syncState(checkedState);
     };
 
     /** Persists and surfaces a pending browser update when notified. */
     const handleUpdateAvailable = async (details: { version: string }) => {
-      const currentState = await readUpdateState();
-      const nextState = markExtensionUpdateReady(
-        currentState,
+      const nextState = await persistReadyExtensionUpdate(
         details.version,
-        Date.now(),
+        installedVersion,
       );
-      await writeUpdateState(nextState);
-      if (active) setUpdateState(nextState);
+      if (mountedRef.current) setUpdateState(nextState);
     };
 
     /** Keeps banner state synchronized across open extension contexts. */
@@ -145,20 +160,21 @@ export default function ExtensionUpdateBanner() {
       const nextState = normalizeExtensionUpdateState(
         changes[EXTENSION_UPDATE_STORAGE_KEY].newValue,
       );
-      if (active)
+      if (mountedRef.current) {
         setUpdateState(clearInstalledUpdate(nextState, installedVersion));
+      }
     };
 
-    updateRuntime.onUpdateAvailable?.addListener(handleUpdateAvailable);
-    browser.storage.onChanged.addListener(handleStorageChange);
+    runtimeApi?.onUpdateAvailable?.addListener(handleUpdateAvailable);
+    onChanged?.addListener(handleStorageChange);
     initialize().catch(() => undefined);
 
     return () => {
-      active = false;
-      updateRuntime.onUpdateAvailable?.removeListener(handleUpdateAvailable);
-      browser.storage.onChanged.removeListener(handleStorageChange);
+      mountedRef.current = false;
+      runtimeApi?.onUpdateAvailable?.removeListener(handleUpdateAvailable);
+      onChanged?.removeListener(handleStorageChange);
     };
-  }, [installedVersion, syncState]);
+  }, [installedVersion, manifestUpdateUrl, syncState]);
 
   const availableVersion = updateState.availableVersion;
   const shouldShow = shouldShowExtensionUpdatePrompt(
@@ -175,24 +191,32 @@ export default function ExtensionUpdateBanner() {
 
   /** Reloads an available update or triggers an explicit Store check. */
   const handleUpdate = async () => {
+    const runtimeApi = getRuntimeUpdateApi();
     if (updateState.status === "ready") {
-      updateRuntime.reload();
+      runtimeApi?.reload();
       return;
     }
 
     setIsChecking(true);
-    const nextState = await checkBrowserStoreForUpdate(installedVersion, true);
-    setUpdateState(nextState);
-    setIsChecking(false);
-
-    if (nextState.status === "ready") updateRuntime.reload();
+    try {
+      const nextState = await checkBrowserStoreForUpdate(
+        installedVersion,
+        manifest,
+        true,
+      );
+      if (!mountedRef.current) return;
+      setUpdateState(nextState);
+      if (nextState.status === "ready") runtimeApi?.reload();
+    } finally {
+      if (mountedRef.current) setIsChecking(false);
+    }
   };
 
-  /** Snoozes the update banner temporarily. */
+  /** Snoozes the update banner temporarily for the current available version. */
   const handleLater = async () => {
     const nextState = snoozeExtensionUpdate(updateState, Date.now());
-    setUpdateState(nextState);
-    await writeUpdateState(nextState);
+    if (mountedRef.current) setUpdateState(nextState);
+    await writeStoredExtensionUpdateState(nextState);
   };
 
   return (
@@ -258,7 +282,8 @@ function UpdateBannerActions({
       <button
         type="button"
         onClick={onLater}
-        className="h-8 rounded-xl px-2.5 text-[11px] font-semibold opacity-75 transition hover:bg-amber-200/60 hover:opacity-100 dark:hover:bg-amber-900/60"
+        disabled={isChecking}
+        className="h-8 rounded-xl px-2.5 text-[11px] font-semibold opacity-75 transition hover:bg-amber-200/60 hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-amber-900/60"
       >
         {labels.later}
       </button>

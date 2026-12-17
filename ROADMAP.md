@@ -64,17 +64,19 @@ flowchart LR
 
 ### Store-backed update prompt
 
-Tracked in issue #84 and draft PR #83.
+Tracked in issue #84 (implementation shipped via #83 and follow-up hardening in [`docs/store-update-research.md`](docs/store-update-research.md)).
 
-Research goals:
+Completed in code & tests:
 
-- Verify `runtime.requestUpdateCheck()` behavior across Chromium browsers and Firefox.
-- Test the complete Store-installed update lifecycle rather than relying on unpacked builds.
-- Handle staged Store rollouts and popup-close lifecycle cases.
-- Decide whether the extra update UI is useful enough compared with native browser auto-update behavior.
-- Keep ZIP/manual installations explicitly separated from Store update behavior.
+- Unified Store check normalization (`requestUpdateCheck()` object/tuple responses), 24h check throttling, and 7-day per-version snooze (`src/utils/extensionUpdate.ts`).
+- Background `runtime.onUpdateAvailable` persistence when the popup is closed and stale-state cleanup on `onInstalled` / `onStartup` (`entrypoints/background.ts`).
+- Explicit separation of `Load unpacked` / manual ZIP installs (skipping Store polling when `manifest.update_url` is absent) and safe Firefox no-op when `requestUpdateCheck` is unavailable.
+- Unmount-safe state updates in `ExtensionUpdateBanner.tsx`.
 
-The prototype should remain isolated until end-to-end Store testing is complete.
+Remaining Store gate (before closing #84):
+
+- Verify live private/trusted-testers Store update lifecycle on Chrome Web Store (Chrome/Edge/Brave) and Firefox AMO rather than `Load unpacked`.
+- Confirm staged rollout / throttling telemetry in live Store builds and record the final go/no-go note on issue #84.
 
 ## 🚧 Next priorities
 
