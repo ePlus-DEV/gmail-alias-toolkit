@@ -226,9 +226,10 @@ describe("cross-browser update checks and background storage persistence", () =>
     vi.stubGlobal("browser", {
       storage: {
         local: {
-          get: vi.fn(async (key: string) => ({ [key]: store[key] })),
-          set: vi.fn(async (patch: Record<string, unknown>) => {
+          get: vi.fn((key: string) => Promise.resolve({ [key]: store[key] })),
+          set: vi.fn((patch: Record<string, unknown>) => {
             Object.assign(store, patch);
+            return Promise.resolve();
           }),
         },
       },

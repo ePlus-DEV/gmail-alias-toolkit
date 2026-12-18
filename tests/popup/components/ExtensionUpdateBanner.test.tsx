@@ -57,9 +57,12 @@ function setupMockBrowser(options: MockBrowserOptions = {}) {
     },
     storage: {
       local: {
-        get: vi.fn(async (key: string) => ({ [key]: storageData[key] })),
-        set: vi.fn(async (patch: Record<string, unknown>) => {
+        get: vi.fn((key: string) =>
+          Promise.resolve({ [key]: storageData[key] }),
+        ),
+        set: vi.fn((patch: Record<string, unknown>) => {
           Object.assign(storageData, patch);
+          return Promise.resolve();
         }),
       },
       onChanged: {
