@@ -6,9 +6,7 @@ export const UPDATE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type ExtensionUpdateStatus = "idle" | "available" | "ready";
 export type RuntimeUpdateCheckStatus =
-  | "throttled"
-  | "no_update"
-  | "update_available";
+  "throttled" | "no_update" | "update_available";
 export type UpdateInstallSource = "store" | "manual-or-unmanaged";
 
 export interface RuntimeUpdateCheckResult {
@@ -266,9 +264,7 @@ export function normalizeRuntimeUpdateCheckResult(
     version?: unknown;
     details?: { version?: unknown };
   };
-  if (
-    !VALID_CHECK_STATUSES.has(candidate.status as RuntimeUpdateCheckStatus)
-  ) {
+  if (!VALID_CHECK_STATUSES.has(candidate.status as RuntimeUpdateCheckStatus)) {
     return null;
   }
 

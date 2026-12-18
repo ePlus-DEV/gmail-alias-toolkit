@@ -145,8 +145,11 @@ describe("ExtensionUpdateBanner", () => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
     expect(
-      (storageData[EXTENSION_UPDATE_STORAGE_KEY] as { dismissedVersion?: string })
-        .dismissedVersion,
+      (
+        storageData[EXTENSION_UPDATE_STORAGE_KEY] as {
+          dismissedVersion?: string;
+        }
+      ).dismissedVersion,
     ).toBe("1.4.0");
   });
 

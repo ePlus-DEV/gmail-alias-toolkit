@@ -68,7 +68,12 @@ async function checkBrowserStoreForUpdate(
   const now = Date.now();
   const runtime = getRuntimeUpdateApi();
 
-  if (!shouldAttemptStoreUpdateCheck(manifest, Boolean(runtime?.requestUpdateCheck))) {
+  if (
+    !shouldAttemptStoreUpdateCheck(
+      manifest,
+      Boolean(runtime?.requestUpdateCheck),
+    )
+  ) {
     return existing;
   }
   if (!shouldCheckForExtensionUpdate(existing, now, force)) return existing;
