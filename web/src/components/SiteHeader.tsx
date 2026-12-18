@@ -243,7 +243,6 @@ function MobileDrawerPanel({
     { href: "#faq", label: copy.faq },
     { href: "#privacy", label: copy.privacy },
   ];
-  const isDark = theme === "dark";
 
   return (
     <aside

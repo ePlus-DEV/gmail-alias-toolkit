@@ -200,6 +200,61 @@ function SettingsTabBar({
   );
 }
 
+const RANDOM_FORMAT_OPTIONS: Array<{ value: MockRandomFormat; label: string }> = [
+  { value: "private-mail", label: "private-mail (a1b2c3d4)" },
+  { value: "alphanumeric", label: "alphanumeric (x9k2p7m4)" },
+  { value: "words", label: "words (swift-otter-42)" },
+  { value: "timestamp", label: "timestamp (1734500)" },
+];
+
+const HISTORY_LIMIT_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "20", label: "20 aliases" },
+  { value: "50", label: "50 aliases" },
+  { value: "100", label: "100 aliases" },
+];
+
+/** Labeled select control for simulator general settings. */
+function SettingsSelectField({
+  id,
+  label,
+  value,
+  options,
+  muted,
+  selectClass,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  muted: string;
+  selectClass: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className={`mb-1 block text-[11px] font-bold ${muted}`}
+      >
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={selectClass}
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /** General settings controls + simulated AES-256-GCM encrypted backup trigger. */
 function SettingsGeneralView({
   isVi,
@@ -231,46 +286,25 @@ function SettingsGeneralView({
   return (
     <>
       <div className={`space-y-2.5 rounded-2xl border p-3 ${card}`}>
-        <div>
-          <label
-            htmlFor="sim-random-format"
-            className={`mb-1 block text-[11px] font-bold ${muted}`}
-          >
-            {isVi ? "Định dạng ngẫu nhiên mặc định" : "Default random format"}
-          </label>
-          <select
-            id="sim-random-format"
-            value={randomFormat}
-            onChange={(e) =>
-              setRandomFormat(e.target.value as MockRandomFormat)
-            }
-            className={selectClass}
-          >
-            <option value="private-mail">private-mail (a1b2c3d4)</option>
-            <option value="alphanumeric">alphanumeric (x9k2p7m4)</option>
-            <option value="words">words (swift-otter-42)</option>
-            <option value="timestamp">timestamp (1734500)</option>
-          </select>
-        </div>
+        <SettingsSelectField
+          id="sim-random-format"
+          label={isVi ? "Định dạng ngẫu nhiên mặc định" : "Default random format"}
+          value={randomFormat}
+          options={RANDOM_FORMAT_OPTIONS}
+          muted={muted}
+          selectClass={selectClass}
+          onChange={(value) => setRandomFormat(value as MockRandomFormat)}
+        />
 
-        <div>
-          <label
-            htmlFor="sim-max-history"
-            className={`mb-1 block text-[11px] font-bold ${muted}`}
-          >
-            {isVi ? "Giới hạn lịch sử lưu" : "History retention"}
-          </label>
-          <select
-            id="sim-max-history"
-            value={maxHistory}
-            onChange={(e) => setMaxHistory(e.target.value)}
-            className={selectClass}
-          >
-            <option value="20">20 aliases</option>
-            <option value="50">50 aliases</option>
-            <option value="100">100 aliases</option>
-          </select>
-        </div>
+        <SettingsSelectField
+          id="sim-max-history"
+          label={isVi ? "Giới hạn lịch sử lưu" : "History retention"}
+          value={maxHistory}
+          options={HISTORY_LIMIT_OPTIONS}
+          muted={muted}
+          selectClass={selectClass}
+          onChange={setMaxHistory}
+        />
       </div>
 
       <div className={`space-y-2 rounded-2xl border p-3 ${card}`}>
