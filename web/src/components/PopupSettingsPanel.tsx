@@ -200,12 +200,13 @@ function SettingsTabBar({
   );
 }
 
-const RANDOM_FORMAT_OPTIONS: Array<{ value: MockRandomFormat; label: string }> = [
-  { value: "private-mail", label: "private-mail (a1b2c3d4)" },
-  { value: "alphanumeric", label: "alphanumeric (x9k2p7m4)" },
-  { value: "words", label: "words (swift-otter-42)" },
-  { value: "timestamp", label: "timestamp (1734500)" },
-];
+const RANDOM_FORMAT_OPTIONS: Array<{ value: MockRandomFormat; label: string }> =
+  [
+    { value: "private-mail", label: "private-mail (a1b2c3d4)" },
+    { value: "alphanumeric", label: "alphanumeric (x9k2p7m4)" },
+    { value: "words", label: "words (swift-otter-42)" },
+    { value: "timestamp", label: "timestamp (1734500)" },
+  ];
 
 const HISTORY_LIMIT_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "20", label: "20 aliases" },
@@ -288,7 +289,9 @@ function SettingsGeneralView({
       <div className={`space-y-2.5 rounded-2xl border p-3 ${card}`}>
         <SettingsSelectField
           id="sim-random-format"
-          label={isVi ? "Định dạng ngẫu nhiên mặc định" : "Default random format"}
+          label={
+            isVi ? "Định dạng ngẫu nhiên mặc định" : "Default random format"
+          }
           value={randomFormat}
           options={RANDOM_FORMAT_OPTIONS}
           muted={muted}
