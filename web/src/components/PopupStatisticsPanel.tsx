@@ -45,9 +45,7 @@ export function PopupStatisticsPanel({
 
   return (
     <div className={`absolute inset-0 z-20 flex flex-col ${surface}`}>
-      <div
-        className={`flex items-center gap-2 border-b px-3.5 py-2.5 ${card}`}
-      >
+      <div className={`flex items-center gap-2 border-b px-3.5 py-2.5 ${card}`}>
         <button
           type="button"
           onClick={onClose}
@@ -136,10 +134,7 @@ function TopWebsitesCard({
       </p>
       <div className="space-y-2">
         {topSites.map(([site, uses]) => (
-          <div
-            key={site}
-            className="flex items-center justify-between text-xs"
-          >
+          <div key={site} className="flex items-center justify-between text-xs">
             <span className="font-mono text-[11px] font-semibold">{site}</span>
             <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[10px] font-bold text-blue-500">
               ×{uses}

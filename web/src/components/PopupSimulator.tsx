@@ -105,8 +105,7 @@ const STATUS_BADGE_CLASSES: Record<AliasStatus, string> = {
     "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
   archived:
     "bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/25",
-  burned:
-    "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25",
+  burned: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25",
 };
 
 /** Generates a formatted email alias for the selected account email and tag. */
@@ -205,10 +204,7 @@ export function PopupSimulator({ locale, siteTheme }: PopupSimulatorProps) {
     const ruleTag = siteDomain === "github.com" ? "dev" : "shop";
     const generated = buildMockAlias(activeAccount.email, ruleTag);
     recordAlias(generated, ruleTag, siteDomain);
-    copyValue(
-      generated,
-      isVi ? `Đã điền ${generated}` : `Filled ${generated}`,
-    );
+    copyValue(generated, isVi ? `Đã điền ${generated}` : `Filled ${generated}`);
   };
 
   /** Generates a random/tag alias from the active tab and stores it in history. */
@@ -280,20 +276,22 @@ export function PopupSimulator({ locale, siteTheme }: PopupSimulatorProps) {
             onToggleFavorite={(email) =>
               setHistoryByAccount((prev) => ({
                 ...prev,
-                [activeAccount.id]: (prev[activeAccount.id] ?? []).map((item) =>
-                  item.email === email
-                    ? { ...item, favorite: !item.favorite }
-                    : item,
+                [activeAccount.id]: (prev[activeAccount.id] ?? []).map(
+                  (item) =>
+                    item.email === email
+                      ? { ...item, favorite: !item.favorite }
+                      : item,
                 ),
               }))
             }
             onCycleStatus={(email) =>
               setHistoryByAccount((prev) => ({
                 ...prev,
-                [activeAccount.id]: (prev[activeAccount.id] ?? []).map((item) =>
-                  item.email === email
-                    ? { ...item, status: NEXT_STATUS[item.status] }
-                    : item,
+                [activeAccount.id]: (prev[activeAccount.id] ?? []).map(
+                  (item) =>
+                    item.email === email
+                      ? { ...item, status: NEXT_STATUS[item.status] }
+                      : item,
                 ),
               }))
             }
@@ -538,12 +536,7 @@ function PopupGeneratorCard({
       {activeTab === "random" && (
         <div className="grid grid-cols-2 gap-1.5">
           {(
-            [
-              "private-mail",
-              "alphanumeric",
-              "words",
-              "timestamp",
-            ] as const
+            ["private-mail", "alphanumeric", "words", "timestamp"] as const
           ).map((fmt) => (
             <button
               key={fmt}
@@ -601,9 +594,7 @@ function PopupGeneratorCard({
         className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-1.5 text-xs font-extrabold text-white transition hover:bg-blue-700"
       >
         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>
-          {isVi ? "Tạo & sao chép alias" : "Generate & copy alias"}
-        </span>
+        <span>{isVi ? "Tạo & sao chép alias" : "Generate & copy alias"}</span>
       </button>
     </div>
   );
@@ -731,9 +722,7 @@ function MockHistoryRow({
         >
           <Star
             className={`h-3.5 w-3.5 ${
-              item.favorite
-                ? "fill-amber-400 text-amber-400"
-                : "text-slate-400"
+              item.favorite ? "fill-amber-400 text-amber-400" : "text-slate-400"
             }`}
             aria-hidden="true"
           />
@@ -777,9 +766,7 @@ function PopupMockFooter({
   return (
     <div
       className={`flex items-center justify-between border-t px-3.5 py-2 text-[11px] ${
-        isDark
-          ? "border-white/10 bg-[#191b21]"
-          : "border-slate-200 bg-white"
+        isDark ? "border-white/10 bg-[#191b21]" : "border-slate-200 bg-white"
       }`}
     >
       <div className="min-w-0 flex-1 truncate font-mono opacity-75">

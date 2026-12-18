@@ -11,11 +11,7 @@ import { PrivacySection } from "./components/PrivacySection";
 import { SiteFooter } from "./components/SiteFooter";
 import { MobileNavDrawer, SiteHeader } from "./components/SiteHeader";
 import { TricksSection } from "./components/TricksSection";
-import {
-  SITE_COPY,
-  type Locale,
-  type SiteTheme,
-} from "./data/siteCopy";
+import { SITE_COPY, type Locale, type SiteTheme } from "./data/siteCopy";
 import { ProductTour } from "./phase-two/ProductTour";
 
 const THEME_STORAGE_KEY = "gat-site-theme";

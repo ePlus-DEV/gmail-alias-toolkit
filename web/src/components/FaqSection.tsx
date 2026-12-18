@@ -9,7 +9,9 @@ interface FaqSectionProps {
 
 /** Accessible FAQ accordion addressing deliverability, lifecycle rules, backups, and Shadow DOM. */
 export function FaqSection({ copy }: FaqSectionProps) {
-  const [openId, setOpenId] = useState<string | null>(copy.items[0]?.id ?? null);
+  const [openId, setOpenId] = useState<string | null>(
+    copy.items[0]?.id ?? null,
+  );
 
   return (
     <SectionShell id="faq" tone="tinted" maxWidth="4xl">

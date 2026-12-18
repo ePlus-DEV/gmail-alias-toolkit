@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { ArrowLeft, KeyRound, Lock, Plus, Settings, Shield } from "lucide-react";
+import {
+  ArrowLeft,
+  KeyRound,
+  Lock,
+  Plus,
+  Settings,
+  Shield,
+} from "lucide-react";
 import { DISPLAY_VERSION, type Locale } from "../data/siteCopy";
 
 export type MockRandomFormat =
-  | "private-mail"
-  | "alphanumeric"
-  | "words"
-  | "timestamp";
+  "private-mail" | "alphanumeric" | "words" | "timestamp";
 
 export interface MockAccount {
   id: string;
@@ -42,7 +46,9 @@ export function PopupSettingsPanel({
   onAddAccount,
   onClose,
 }: PopupSettingsPanelProps) {
-  const [tab, setTab] = useState<"general" | "accounts" | "changelog">("general");
+  const [tab, setTab] = useState<"general" | "accounts" | "changelog">(
+    "general",
+  );
   const [encryptedStatus, setEncryptedStatus] = useState(false);
   const [newLabel, setNewLabel] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -69,12 +75,7 @@ export function PopupSettingsPanel({
     <div className={`absolute inset-0 z-20 flex flex-col ${surface}`}>
       <SettingsPanelHeader isVi={isVi} card={card} onClose={onClose} />
 
-      <SettingsTabBar
-        tab={tab}
-        setTab={setTab}
-        isVi={isVi}
-        isDark={isDark}
-      />
+      <SettingsTabBar tab={tab} setTab={setTab} isVi={isVi} isDark={isDark} />
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
         {tab === "general" && (
@@ -240,7 +241,9 @@ function SettingsGeneralView({
           <select
             id="sim-random-format"
             value={randomFormat}
-            onChange={(e) => setRandomFormat(e.target.value as MockRandomFormat)}
+            onChange={(e) =>
+              setRandomFormat(e.target.value as MockRandomFormat)
+            }
             className={selectClass}
           >
             <option value="private-mail">private-mail (a1b2c3d4)</option>

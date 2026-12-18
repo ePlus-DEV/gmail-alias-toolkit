@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Sparkles } from "lucide-react";
-import {
-  TRICK_IDS,
-  type SiteLocaleCopy,
-  type TrickId,
-} from "../data/siteCopy";
+import { TRICK_IDS, type SiteLocaleCopy, type TrickId } from "../data/siteCopy";
 import { SectionShell } from "./SectionShell";
 
 interface TricksSectionProps {
@@ -198,7 +194,9 @@ function TricksOutputColumn({
               <p className="text-xs font-black">{info.title}</p>
               <p
                 className={`mt-1 text-[11px] leading-4 ${
-                  active ? "text-blue-100" : "text-slate-500 dark:text-slate-400"
+                  active
+                    ? "text-blue-100"
+                    : "text-slate-500 dark:text-slate-400"
                 }`}
               >
                 {info.desc}

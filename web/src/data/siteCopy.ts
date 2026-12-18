@@ -5,12 +5,7 @@ export type SiteTheme = "light" | "dark";
 export type BrowserKey = "chrome" | "firefox" | "edge" | "opera";
 export type AliasStatus = "active" | "archived" | "burned";
 export type TrickId =
-  | "dot"
-  | "plus"
-  | "googlemail"
-  | "nodots"
-  | "dotplus"
-  | "combo";
+  "dot" | "plus" | "googlemail" | "nodots" | "dotplus" | "combo";
 
 export const SITE_URLS = {
   chrome:
@@ -398,7 +393,10 @@ export const SITE_COPY: Record<Locale, SiteLocaleCopy> = {
       copy: "Sao chép",
       copied: "Đã chép",
       labels: {
-        dot: { title: "Dot Trick", desc: "Chèn dấu chấm vào phần tên người dùng" },
+        dot: {
+          title: "Dot Trick",
+          desc: "Chèn dấu chấm vào phần tên người dùng",
+        },
         plus: { title: "Plus Tag", desc: "Thêm nhãn +tag để phân loại nguồn" },
         googlemail: {
           title: "@googlemail",
@@ -520,7 +518,8 @@ export const SITE_COPY: Record<Locale, SiteLocaleCopy> = {
       items: [
         {
           id: "deliverability",
-          question: "Thư gửi tới david+tag@gmail.com có về đúng hộp thư chính không?",
+          question:
+            "Thư gửi tới david+tag@gmail.com có về đúng hộp thư chính không?",
           answer:
             "Có. Cả @gmail.com lẫn tài khoản Google Workspace đều bỏ qua dấu chấm (Gmail cá nhân) và phần sau dấu + khi định tuyến thư đến hộp thư gốc.",
         },
@@ -532,13 +531,15 @@ export const SITE_COPY: Record<Locale, SiteLocaleCopy> = {
         },
         {
           id: "encrypted-backup",
-          question: "Tệp sao lưu mã hóa có thể mang sang trình duyệt khác không?",
+          question:
+            "Tệp sao lưu mã hóa có thể mang sang trình duyệt khác không?",
           answer:
             "Có. Extension dùng chuẩn Web Crypto API (PBKDF2-SHA256 210.000 vòng + AES-256-GCM), nên file JSON mã hóa xuất từ Chrome vẫn khôi phục bình thường trên Firefox, Edge hoặc Opera chỉ với mật khẩu của bạn.",
         },
         {
           id: "shadow-dom",
-          question: "Inline Helper có hoạt động trên các trang dùng Web Components (Shadow DOM)?",
+          question:
+            "Inline Helper có hoạt động trên các trang dùng Web Components (Shadow DOM)?",
           answer:
             "Có. Nội dung helper duyệt đệ quy qua các open ShadowRoot và gắn MutationObserver cho cả form tải động (SPA / Shadow DOM), hiển thị nút chèn và phím tắt Alt+Shift+G ổn định.",
         },
@@ -685,7 +686,8 @@ export const SITE_COPY: Record<Locale, SiteLocaleCopy> = {
     },
     features: {
       eyebrow: `Full Feature Suite v${DISPLAY_VERSION}`,
-      title: "Everything from instant alias creation to leak cleanup, local-first.",
+      title:
+        "Everything from instant alias creation to leak cleanup, local-first.",
       desc: "Select any capability below to inspect how the extension manages every stage of an alias's lifecycle.",
       activeLabel: "Capability spotlight",
       items: [
@@ -779,8 +781,14 @@ export const SITE_COPY: Record<Locale, SiteLocaleCopy> = {
           desc: "Switch between @gmail and @googlemail",
         },
         nodots: { title: "No Dots", desc: "Strip dots before adding +tags" },
-        dotplus: { title: "Dot + Plus", desc: "Combine dot variations with +tags" },
-        combo: { title: "Smart Combo", desc: "Mix dots, plus tags, and domains" },
+        dotplus: {
+          title: "Dot + Plus",
+          desc: "Combine dot variations with +tags",
+        },
+        combo: {
+          title: "Smart Combo",
+          desc: "Mix dots, plus tags, and domains",
+        },
       },
     },
     install: {
@@ -830,7 +838,8 @@ export const SITE_COPY: Record<Locale, SiteLocaleCopy> = {
             "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30",
         },
       ],
-      manualTitle: "Manual / offline installation (Load unpacked & Temporary Add-on)",
+      manualTitle:
+        "Manual / offline installation (Load unpacked & Temporary Add-on)",
       manualDesc:
         "Ideal for testing a GitHub Release before it reaches the Store. Keep extracting into the same folder so browser storage persists across versions.",
       chromiumLabel: "Chrome / Edge / Opera / Brave",
@@ -885,25 +894,29 @@ export const SITE_COPY: Record<Locale, SiteLocaleCopy> = {
       items: [
         {
           id: "deliverability",
-          question: "Will mail sent to david+tag@gmail.com reliably reach my inbox?",
+          question:
+            "Will mail sent to david+tag@gmail.com reliably reach my inbox?",
           answer:
             "Yes. Both consumer @gmail.com and Google Workspace domains deliver plus-addressed emails to your primary inbox while letting you trace the signup source.",
         },
         {
           id: "lifecycle",
-          question: "How do Active, Archived, and Burned lifecycle statuses help?",
+          question:
+            "How do Active, Archived, and Burned lifecycle statuses help?",
           answer:
             "Active is for current logins, Archived hides old signups, and Burned marks leaked/spammy aliases so the inline helper avoids re-suggesting them and you can copy a Gmail to:(...) filter with one click.",
         },
         {
           id: "encrypted-backup",
-          question: "Can I restore an encrypted backup across different browsers?",
+          question:
+            "Can I restore an encrypted backup across different browsers?",
           answer:
             "Yes. Encrypted backups use standard Web Crypto AES-256-GCM with 210,000 PBKDF2-SHA256 iterations, so backups exported from Chrome decrypt cleanly in Firefox, Edge, or Opera.",
         },
         {
           id: "shadow-dom",
-          question: "Does the inline helper detect inputs inside Web Component Shadow DOMs?",
+          question:
+            "Does the inline helper detect inputs inside Web Component Shadow DOMs?",
           answer:
             "Yes. The content script queries recursively across open ShadowRoots and observes dynamic mounts, working alongside the Alt+Shift+G global command.",
         },

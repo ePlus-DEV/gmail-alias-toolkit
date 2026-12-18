@@ -25,18 +25,30 @@ const SUGGESTED_ALIASES = [
 ] as const;
 
 const INLINE_HISTORY = [
-  { email: "dev+github@eplus.dev", status: "active", note: "Primary repo login" },
-  { email: "dev+gh-actions@eplus.dev", status: "archived", note: "CI bot billing" },
-  { email: "dev+gh-promo@eplus.dev", status: "burned", note: "Muted event mail" },
+  {
+    email: "dev+github@eplus.dev",
+    status: "active",
+    note: "Primary repo login",
+  },
+  {
+    email: "dev+gh-actions@eplus.dev",
+    status: "archived",
+    note: "CI bot billing",
+  },
+  {
+    email: "dev+gh-promo@eplus.dev",
+    status: "burned",
+    note: "Muted event mail",
+  },
 ] as const;
 
 /** Interactive demo of the Shadow DOM-aware inline field helper and Alt+Shift+G quick fill. */
 export function InlinePopupSection({ copy }: InlinePopupSectionProps) {
   const [emailInput, setEmailInput] = useState("");
   const [previewAlias, setPreviewAlias] = useState("");
-  const [activeTab, setActiveTab] = useState<"suggest" | "generate" | "history">(
-    "suggest",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "suggest" | "generate" | "history"
+  >("suggest");
   const [customTag, setCustomTag] = useState("github");
   const [historyFilter, setHistoryFilter] = useState("");
   const [shadowMode, setShadowMode] = useState(true);
