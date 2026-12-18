@@ -52,7 +52,6 @@
       rel="canonical"
       href="https://eplus-dev.github.io/gmail-alias-toolkit/"
     />
-    <link rel="stylesheet" href="/src/site-enhancements.css" />
     <title>Gmail Alias Toolkit</title>
     <script>
       (() => {
@@ -77,26 +76,23 @@
         "name": "Gmail Alias Toolkit",
         "applicationCategory": "BrowserApplication",
         "operatingSystem": "Chrome, Firefox, Edge, Opera and Chromium browsers",
-        "description": "Generate and manage Gmail aliases with a full popup and a website-aware inline helper.",
+        "description": "Generate, autofill, and manage traceable Gmail aliases with per-site rules, lifecycle tracking, AES-256-GCM encrypted backups, and Shadow DOM inline assistance.",
         "downloadUrl": "https://github.com/ePlus-DEV/gmail-alias-toolkit/releases/latest",
         "softwareHelp": "https://github.com/ePlus-DEV/gmail-alias-toolkit/blob/main/INSTALL.md",
         "featureList": [
-          "Website-aware Gmail alias suggestions",
-          "Inline generate and searchable history popup",
-          "Interactive history, statistics, preset and multi-account product tour",
-          "Live alias preview and one-click form filling",
-          "Random formats, custom tags and Gmail tricks",
-          "Per-site inline helper controls",
-          "Local-first history, favorites and statistics",
-          "14 interface languages"
+          "Website-aware Gmail alias suggestions & Shadow DOM inline helper",
+          "Per-site alias rules with custom generation formats",
+          "Alias lifecycle management (active, archived, burned) and Gmail filter query builder",
+          "Alt+Shift+G one-key generate and autofill shortcut",
+          "AES-256-GCM + PBKDF2 passphrase-encrypted full backups",
+          "Multi-account isolated history, favorites and website insights",
+          "14 extension interface languages"
         ]
       }
     </script>
   </head>
   <body>
     <div id="root"></div>
-    <div id="site-enhancements"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script type="module" src="/src/site-enhancements.ts"></script>
   </body>
 </html>
