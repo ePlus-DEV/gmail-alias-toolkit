@@ -1,26 +1,37 @@
-export type Locale = "vi" | "en";
-export type TabId =
-  | "history"
-  | "statistics"
-  | "presets"
-  | "accounts"
-  | "context";
-export type AccountId = "personal" | "work";
+import type { AliasStatus, Locale } from "../data/siteCopy";
 
-export interface AliasItem {
+export type { Locale };
+export type TourTabId =
+  | "rules"
+  | "lifecycle"
+  | "statistics"
+  | "backup"
+  | "accounts";
+export type AccountId = "personal" | "work";
+export type RuleFormatId =
+  | "tag"
+  | "private-mail"
+  | "alphanumeric"
+  | "words"
+  | "timestamp";
+
+export interface TourAliasItem {
   id: string;
   alias: string;
   tag: string;
   source: string;
+  note: string;
+  status: AliasStatus;
+  useCount: number;
 }
 
-export interface DemoAccount {
+export interface TourAccount {
   label: string;
   email: string;
-  aliases: AliasItem[];
+  aliases: TourAliasItem[];
 }
 
-export const ACCOUNTS: Record<AccountId, DemoAccount> = {
+export const TOUR_ACCOUNTS: Record<AccountId, TourAccount> = {
   personal: {
     label: "Personal",
     email: "david@gmail.com",
@@ -29,25 +40,37 @@ export const ACCOUNTS: Record<AccountId, DemoAccount> = {
         id: "p1",
         alias: "david+shopping@gmail.com",
         tag: "shopping",
-        source: "Paddy",
+        source: "amazon.com",
+        note: "Orders & receipts",
+        status: "active",
+        useCount: 5,
       },
       {
         id: "p2",
         alias: "david+travel@gmail.com",
         tag: "travel",
-        source: "Booking",
+        source: "booking.com",
+        note: "Hotel confirmation",
+        status: "archived",
+        useCount: 2,
       },
       {
         id: "p3",
-        alias: "david+newsletter@gmail.com",
-        tag: "newsletter",
-        source: "Hashnode",
+        alias: "david+deals88@gmail.com",
+        tag: "promo",
+        source: "promo.example",
+        note: "Unsubscribed spam",
+        status: "burned",
+        useCount: 1,
       },
       {
         id: "p4",
         alias: "david+finance@gmail.com",
         tag: "finance",
-        source: "PayPal",
+        source: "paypal.com",
+        note: "Billing alerts",
+        status: "active",
+        useCount: 3,
       },
     ],
   },
@@ -59,196 +82,154 @@ export const ACCOUNTS: Record<AccountId, DemoAccount> = {
         id: "w1",
         alias: "dev+github@eplus.dev",
         tag: "github",
-        source: "GitHub",
+        source: "github.com",
+        note: "Primary org SSH/PR",
+        status: "active",
+        useCount: 8,
       },
       {
         id: "w2",
         alias: "dev+cloud@eplus.dev",
         tag: "cloud",
-        source: "Google Cloud",
+        source: "console.cloud",
+        note: "Staging IAM",
+        status: "active",
+        useCount: 4,
       },
       {
         id: "w3",
-        alias: "dev+testing@eplus.dev",
+        alias: "dev+qa-temp@eplus.dev",
         tag: "testing",
-        source: "Staging",
+        source: "staging.app",
+        note: "Old QA run",
+        status: "burned",
+        useCount: 1,
       },
     ],
   },
 };
 
-export const PRESETS = ["shopping", "work", "testing", "travel"] as const;
-
-export const ACTIVITY: Record<
+export const ACTIVITY_DATA: Record<
   AccountId,
   Array<{ day: string; value: number }>
 > = {
   personal: [
-    { day: "mon", value: 1 },
-    { day: "tue", value: 2 },
-    { day: "wed", value: 1 },
-    { day: "thu", value: 4 },
-    { day: "fri", value: 3 },
-    { day: "sat", value: 5 },
-    { day: "sun", value: 4 },
+    { day: "Mon", value: 2 },
+    { day: "Tue", value: 3 },
+    { day: "Wed", value: 1 },
+    { day: "Thu", value: 5 },
+    { day: "Fri", value: 4 },
+    { day: "Sat", value: 6 },
+    { day: "Sun", value: 4 },
   ],
   work: [
-    { day: "mon", value: 0 },
-    { day: "tue", value: 1 },
-    { day: "wed", value: 3 },
-    { day: "thu", value: 2 },
-    { day: "fri", value: 4 },
-    { day: "sat", value: 2 },
-    { day: "sun", value: 3 },
+    { day: "Mon", value: 1 },
+    { day: "Tue", value: 2 },
+    { day: "Wed", value: 4 },
+    { day: "Thu", value: 3 },
+    { day: "Fri", value: 5 },
+    { day: "Sat", value: 2 },
+    { day: "Sun", value: 3 },
   ],
 };
 
-export const URLS = {
-  releases: "https://github.com/ePlus-DEV/gmail-alias-toolkit/releases/latest",
-  install:
-    "https://github.com/ePlus-DEV/gmail-alias-toolkit/blob/main/INSTALL.md",
-} as const;
-
-export const TEXT = {
+export const TOUR_TEXT = {
   vi: {
-    eyebrow: "Khám phá sản phẩm",
-    title: "Không chỉ tạo alias — quản lý toàn bộ vòng đời.",
-    desc: "Thử trực tiếp lịch sử, thống kê, preset, nhiều tài khoản và context menu ngay trên landing page.",
+    eyebrow: "Khám phá luồng làm việc",
+    title: "Trải nghiệm toàn bộ vòng đời alias — không chỉ tạo xong là quên.",
+    desc: "Chuyển giữa Site Rules, Quản lý vòng đời, Thống kê Website Insights, Sao lưu mã hóa AES-256-GCM và Đa tài khoản.",
+    switchAccount: "Tài khoản đang chọn",
     tabs: {
-      history: "Lịch sử",
-      statistics: "Thống kê",
-      presets: "Preset",
-      accounts: "Tài khoản",
-      context: "Context menu",
+      rules: "Site Rules",
+      lifecycle: "Vòng đời & Lọc",
+      statistics: "Thống kê Insights",
+      backup: "Sao lưu AES-256",
+      accounts: "Đa tài khoản & Phím tắt",
     },
-    switchAccount: "Chuyển tài khoản",
-    historyTitle: "Tìm và dùng lại alias trong vài giây",
-    historyDesc:
-      "Tìm theo alias, website hoặc tag; đánh dấu yêu thích và sao chép lại ngay.",
-    search: "Tìm alias, tag hoặc website...",
+    rulesTitle: "Quy tắc tự động & định dạng riêng từng website",
+    rulesDesc:
+      "Gán tag cố định cho từng domain, chọn Reuse (dùng lại) hoặc New với custom randomFormat.",
+    ruleModeReuse: "Dùng lại alias gần nhất (Reuse)",
+    ruleModeNew: "Luôn tạo biến thể mới (New)",
+    ruleFormatLabel: "Định dạng khi chế độ = New",
+    rulePreviewLabel: "Kết quả sẽ điền cho trang này",
+    lifecycleTitle: "Ghi chú, Active / Archived / Burned & Gmail Filter",
+    lifecycleDesc:
+      "Bấm nhãn trạng thái để đổi vòng đời alias hoặc sao chép chuỗi lọc Gmail to:(...) chỉ bằng 1 chạm.",
+    search: "Tìm theo alias, website hoặc ghi chú...",
     all: "Tất cả",
     favorites: "Yêu thích",
-    empty: "Không tìm thấy alias phù hợp.",
-    statsTitle: "Số liệu được tách riêng cho từng account",
+    copyFilter: "Chép filter",
+    copied: "Đã chép!",
+    statsTitle: "Phân tích theo tài khoản & Top Websites",
     statsDesc:
-      "Theo dõi tổng alias, tag phổ biến và hoạt động mà không gửi dữ liệu ra ngoài.",
+      "Xem nhanh tổng lượt dùng, mức hoạt động 7 ngày và đếm alias Burned hoàn toàn cục bộ.",
     total: "Tổng alias",
-    today: "Hôm nay",
-    tags: "Số tag",
-    topTag: "Tag phổ biến",
+    uses: "Tổng lượt dùng",
+    burned: "Đã Burned",
+    topSites: "Website dùng nhiều nhất",
     activity: "Hoạt động 7 ngày",
-    presetsTitle: "Tạo alias nhất quán bằng preset",
-    presetsDesc: "Chọn preset có sẵn hoặc nhập tag riêng để xem trước địa chỉ.",
-    customTag: "Tag tùy chỉnh",
-    placeholder: "Ví dụ: project-alpha",
-    preview: "Alias xem trước",
-    useAlias: "Dùng alias này",
-    used: "Đã chọn alias",
-    accountsTitle: "Personal và Work không trộn dữ liệu",
+    backupTitle: "Sao lưu toàn bộ dữ liệu với mật khẩu AES-256-GCM",
+    backupDesc:
+      "Mã hóa cấu hình, tài khoản, lịch sử, ghi chú và Site Rules bằng PBKDF2-SHA256 (210.000 vòng).",
+    passphraseLabel: "Mật khẩu bảo vệ mẫu",
+    modeMerge: "Chế độ Merge (gộp không ghi đè)",
+    modeReplace: "Chế độ Replace (khôi phục nguyên trạng)",
+    envelopeLabel: "Cấu trúc gói JSON mã hóa xem trước",
+    accountsTitle: "Cô lập dữ liệu đa tài khoản & Điền bằng Alt+Shift+G",
     accountsDesc:
-      "Mỗi account có history, favorite, statistics và preset riêng.",
-    active: "Đang dùng",
-    saved: "alias đã lưu",
-    isolated: "Dữ liệu được cô lập theo account",
-    contextTitle: "Tạo alias ngay tại ô email",
-    contextDesc:
-      "Chuột phải vào ô email để dùng gợi ý theo website mà không cần mở popup chính.",
-    formTitle: "Đăng ký nhận bản tin",
-    email: "Địa chỉ email",
-    rightClick: "Nhấp chuột phải vào ô email",
-    filled: "Đã điền alias",
-    installEyebrow: "Cài đặt thủ công",
-    installTitle: "Dùng ngay cả khi trình duyệt chưa có store chính thức.",
-    installDesc:
-      "Tải package từ GitHub Releases và giữ nguyên thư mục để cập nhật không mất settings.",
-    chromium: "Chrome / Edge / Opera",
-    firefox: "Firefox",
-    chromiumSteps: [
-      "Tải và giải nén package đúng với trình duyệt.",
-      "Mở trang Extensions và bật Developer mode.",
-      "Chọn Load unpacked rồi mở thư mục vừa giải nén.",
-      "Khi cập nhật, thay file trong cùng thư mục và nhấn Reload.",
-    ],
-    firefoxSteps: [
-      "Tải và giải nén package Firefox.",
-      "Mở about:debugging#/runtime/this-firefox.",
-      "Chọn Load Temporary Add-on và mở manifest.json.",
-      "Để cài ổn định, ưu tiên bản trên Firefox Add-ons.",
-    ],
-    release: "Mở GitHub Releases",
-    guide: "Xem hướng dẫn đầy đủ",
-    warning: "Cài thủ công không tự động cập nhật.",
+      "Personal Gmail và Work Workspace tách biệt hoàn toàn. Bấm chuột phải hoặc Alt+Shift+G để điền ngay.",
+    isolatedNote: "Dữ liệu cô lập theo từng tài khoản",
+    triggerCommand: "Thử bấm Alt+Shift+G",
+    filledText: "Đã điền vào ô email",
   },
   en: {
-    eyebrow: "Product tour",
-    title: "More than generation — manage the full alias lifecycle.",
-    desc: "Try history, statistics, presets, multiple accounts and the context menu directly on the landing page.",
+    eyebrow: "Interactive Product Tour",
+    title: "Explore the complete alias workflow — beyond one-time generation.",
+    desc: "Switch between Site Rules, Lifecycle Management, Website Insights, AES-256-GCM Backups, and Multi-Account hotkeys.",
+    switchAccount: "Active demo account",
     tabs: {
-      history: "History",
-      statistics: "Statistics",
-      presets: "Presets",
-      accounts: "Accounts",
-      context: "Context menu",
+      rules: "Site Rules",
+      lifecycle: "Lifecycle & Filter",
+      statistics: "Website Insights",
+      backup: "Encrypted Backup",
+      accounts: "Accounts & Hotkey",
     },
-    switchAccount: "Switch account",
-    historyTitle: "Find and reuse an alias in seconds",
-    historyDesc:
-      "Search by alias, website or tag; favorite and copy it immediately.",
-    search: "Search alias, tag or website...",
+    rulesTitle: "Per-site automation rules & format selectors",
+    rulesDesc:
+      "Assign tags per domain and choose Reuse vs. New mode with a tailored randomFormat.",
+    ruleModeReuse: "Reuse existing site alias",
+    ruleModeNew: "Always generate a fresh variant",
+    ruleFormatLabel: "Format used in New mode",
+    rulePreviewLabel: "Resolved alias for this domain",
+    lifecycleTitle: "Private notes, Active/Archived/Burned & Gmail Filters",
+    lifecycleDesc:
+      "Click status badges to transition lifecycles or copy a ready-to-use Gmail to:(...) query.",
+    search: "Search alias, website or note...",
     all: "All",
     favorites: "Favorites",
-    empty: "No matching aliases found.",
-    statsTitle: "Statistics stay isolated per account",
+    copyFilter: "Copy filter",
+    copied: "Copied!",
+    statsTitle: "Account-scoped analytics & Website Insights",
     statsDesc:
-      "Track totals, top tags and recent activity without sending data anywhere.",
+      "Inspect alias usage counts, 7-day cadence with labeled days, and Burned totals locally.",
     total: "Total aliases",
-    today: "Created today",
-    tags: "Unique tags",
-    topTag: "Top tag",
+    uses: "Total uses",
+    burned: "Burned",
+    topSites: "Top websites by usage",
     activity: "7-day activity",
-    presetsTitle: "Create consistent aliases with presets",
-    presetsDesc: "Choose a preset or type a custom tag and preview the result.",
-    customTag: "Custom tag",
-    placeholder: "Example: project-alpha",
-    preview: "Alias preview",
-    useAlias: "Use this alias",
-    used: "Alias selected",
-    accountsTitle: "Personal and Work never mix data",
+    backupTitle: "Back up every account with AES-256-GCM encryption",
+    backupDesc:
+      "Protect history, notes, favorites, and Site Rules locally using 210,000-iteration PBKDF2-SHA256.",
+    passphraseLabel: "Sample backup passphrase",
+    modeMerge: "Merge mode (keep existing + add missing)",
+    modeReplace: "Replace mode (exact restore)",
+    envelopeLabel: "Encrypted backup envelope preview",
+    accountsTitle: "Multi-account isolation & Alt+Shift+G command fill",
     accountsDesc:
-      "Each account owns separate history, favorites, statistics and presets.",
-    active: "Active",
-    saved: "saved aliases",
-    isolated: "Account-isolated local data",
-    contextTitle: "Generate directly beside an email field",
-    contextDesc:
-      "Right-click an email input to use website-aware suggestions without opening the popup.",
-    formTitle: "Newsletter registration",
-    email: "Email address",
-    rightClick: "Right-click the email field",
-    filled: "Alias filled",
-    installEyebrow: "Manual installation",
-    installTitle:
-      "Use the toolkit before your browser has an official listing.",
-    installDesc:
-      "Download a GitHub Release package and keep the same folder to preserve settings during updates.",
-    chromium: "Chrome / Edge / Opera",
-    firefox: "Firefox",
-    chromiumSteps: [
-      "Download and extract the package for your browser.",
-      "Open Extensions and enable Developer mode.",
-      "Choose Load unpacked and select the extracted folder.",
-      "For updates, replace files in the same folder and click Reload.",
-    ],
-    firefoxSteps: [
-      "Download and extract the Firefox package.",
-      "Open about:debugging#/runtime/this-firefox.",
-      "Choose Load Temporary Add-on and select manifest.json.",
-      "For a persistent install, use the Firefox Add-ons version.",
-    ],
-    release: "Open GitHub Releases",
-    guide: "Read the full guide",
-    warning: "Manual installations do not update automatically.",
+      "Personal Gmail and Google Workspace stay completely isolated. Trigger one-key autofill right in any tab.",
+    isolatedNote: "Strictly isolated per account",
+    triggerCommand: "Simulate Alt+Shift+G",
+    filledText: "Filled active email input",
   },
 } as const;
-
-export type TourText = (typeof TEXT)[Locale];

@@ -1,715 +1,889 @@
-// skipcq: JS-0415 - Each interactive demo keeps its compact presentation markup close to its local state.
-import { useState } from "react";
-import type { ReactNode } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
   BarChart3,
   Check,
-  ChevronRight,
-  Copy,
-  History,
-  Mail,
-  MousePointer2,
-  Plus,
+  Filter,
+  Globe,
+  KeyRound,
+  Keyboard,
+  Lock,
   Search,
   Star,
-  Tags,
-  Users,
+  UserCheck,
 } from "lucide-react";
+import { SectionShell } from "../components/SectionShell";
+import type { AliasStatus } from "../data/siteCopy";
 import {
-  ACCOUNTS,
-  ACTIVITY,
-  PRESETS,
-  TEXT,
+  ACTIVITY_DATA,
+  TOUR_ACCOUNTS,
+  TOUR_TEXT,
   type AccountId,
-  type DemoAccount,
   type Locale,
-  type TabId,
+  type RuleFormatId,
+  type TourAliasItem,
+  type TourTabId,
 } from "./content";
 
 interface ProductTourProps {
   locale: Locale;
 }
 
-interface AccountSwitchProps {
-  locale: Locale;
-  active: AccountId;
-  onChange: (id: AccountId) => void;
-}
+const FORMAT_PREVIEW_SUFFIX: Record<RuleFormatId, string> = {
+  tag: "shop",
+  "private-mail": "amber-pine-47",
+  alphanumeric: "k8p2x9m4",
+  words: "crisp-fox-21",
+  timestamp: "17345091",
+};
 
-const CARD_CLASS = "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
-const BUTTON_CLASS =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-700 transition hover:border-blue-300 hover:text-blue-700";
-const TAB_ITEMS: Array<{
-  id: TabId;
-  icon: typeof History;
-}> = [
-  { id: "history", icon: History },
-  { id: "statistics", icon: BarChart3 },
-  { id: "presets", icon: Tags },
-  { id: "accounts", icon: Users },
-  { id: "context", icon: MousePointer2 },
-];
+const STATUS_STYLE: Record<AliasStatus, string> = {
+  active:
+    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+  archived:
+    "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30",
+  burned:
+    "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30",
+};
 
-/** Renders the interactive product tour for the extension's major workflows. */
+const NEXT_STATUS: Record<AliasStatus, AliasStatus> = {
+  active: "archived",
+  archived: "burned",
+  burned: "active",
+};
+
+/** Interactive 5-tab product tour demonstrating v1.3.4+ extension workflows. */
 export function ProductTour({ locale }: ProductTourProps) {
-  const [tab, setTab] = useState<TabId>("history");
+  const t = TOUR_TEXT[locale];
+  const [tab, setTab] = useState<TourTabId>("rules");
   const [accountId, setAccountId] = useState<AccountId>("personal");
-  const text = TEXT[locale];
-  const account = ACCOUNTS[accountId];
+  const [itemsByAccount, setItemsByAccount] = useState(TOUR_ACCOUNTS);
+
+  const account = itemsByAccount[accountId];
+
+  /** Cycles lifecycle state (active -> archived -> burned) on any demo entry. */
+  const handleCycleStatus = (itemId: string) => {
+    setItemsByAccount((prev) => ({
+      ...prev,
+      [accountId]: {
+        ...prev[accountId],
+        aliases: prev[accountId].aliases.map((item) =>
+          item.id === itemId
+            ? { ...item, status: NEXT_STATUS[item.status] }
+            : item,
+        ),
+      },
+    }));
+  };
 
   return (
-    <section
-      id="product-tour"
-      className="border-y border-slate-200 bg-slate-50 py-20"
-    >
-      <div className="mx-auto max-w-7xl px-5">
-        <div className="mx-auto max-w-3xl text-center">
-          <p className="font-black text-blue-600">{text.eyebrow}</p>
-          <h2 className="mt-3 text-4xl font-black tracking-normal text-slate-950 md:text-5xl">
-            {text.title}
-          </h2>
-          <p className="mt-4 leading-7 text-slate-600">{text.desc}</p>
-        </div>
+    <SectionShell id="product-tour" tone="plain">
+      <TourSectionHeader t={t} accountId={accountId} onChange={setAccountId} />
+      <TourTabBar activeTab={tab} onSelect={setTab} labels={t.tabs} />
 
-        <TourTabs locale={locale} active={tab} onChange={setTab} />
-
-        <motion.div
-          key={`${tab}-${accountId}`}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mt-4 overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white shadow-2xl shadow-blue-950/10"
-        >
-          <AccountSwitch
-            locale={locale}
-            active={accountId}
-            onChange={setAccountId}
+      <div className="mt-5 rounded-3xl border border-slate-200 bg-slate-50/90 p-5 sm:p-8 dark:border-white/10 dark:bg-[#191b21]">
+        {tab === "rules" && <SiteRulesDemo t={t} email={account.email} />}
+        {tab === "lifecycle" && (
+          <LifecycleDemo
+            t={t}
+            aliases={account.aliases}
+            onCycleStatus={handleCycleStatus}
           />
-          <TourPanel
-            locale={locale}
-            tab={tab}
-            account={account}
+        )}
+        {tab === "statistics" && (
+          <StatisticsInsightsDemo
+            t={t}
             accountId={accountId}
-            onAccountChange={setAccountId}
+            aliases={account.aliases}
           />
-        </motion.div>
+        )}
+        {tab === "backup" && <EncryptedBackupDemo t={t} />}
+        {tab === "accounts" && (
+          <AccountsCommandDemo
+            t={t}
+            accountId={accountId}
+            onSwitch={setAccountId}
+          />
+        )}
       </div>
-    </section>
+    </SectionShell>
   );
 }
 
-/** Renders keyboard-accessible product-tour tabs. */
-function TourTabs({
-  locale,
-  active,
+/** Header block combining Product Tour heading with the Personal/Work account switch. */
+function TourSectionHeader({
+  t,
+  accountId,
   onChange,
 }: {
-  locale: Locale;
-  active: TabId;
-  onChange: (id: TabId) => void;
-}) {
-  const labels = TEXT[locale].tabs;
-  return (
-    <div className="mt-10 grid grid-cols-5 gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-      {TAB_ITEMS.map(({ id, icon: Icon }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={active === id}
-          onClick={() => onChange(id)}
-          className={`flex min-h-12 min-w-32 items-center justify-center gap-2 rounded-xl px-3 text-xs font-black transition ${active === id ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" : "text-slate-500 hover:bg-slate-50 hover:text-slate-950"}`}
-        >
-          <Icon className="h-4 w-4" /> {labels[id]}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Chooses the correct demo for the active tour tab. */
-function TourPanel({
-  locale,
-  tab,
-  account,
-  accountId,
-  onAccountChange,
-}: {
-  locale: Locale;
-  tab: TabId;
-  account: DemoAccount;
+  t: (typeof TOUR_TEXT)[Locale];
   accountId: AccountId;
-  onAccountChange: (id: AccountId) => void;
+  onChange: (id: AccountId) => void;
 }) {
-  switch (tab) {
-    case "statistics":
-      return (
-        <StatisticsDemo
-          locale={locale}
-          account={account}
-          accountId={accountId}
-        />
-      );
-    case "presets":
-      return <PresetsDemo locale={locale} account={account} />;
-    case "accounts":
-      return (
-        <AccountsDemo
-          locale={locale}
-          active={accountId}
-          onChange={onAccountChange}
-        />
-      );
-    case "context":
-      return <ContextDemo locale={locale} account={account} />;
-    case "history":
-    default:
-      return <HistoryDemo locale={locale} account={account} />;
-  }
+  return (
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="max-w-2xl">
+        <p className="text-xs font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
+          {t.eyebrow}
+        </p>
+        <h2 className="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl dark:text-white">
+          {t.title}
+        </h2>
+        <p className="mt-2.5 text-base leading-7 text-slate-600 dark:text-slate-300">
+          {t.desc}
+        </p>
+      </div>
+
+      <AccountPillSwitch
+        label={t.switchAccount}
+        accountId={accountId}
+        onChange={onChange}
+      />
+    </div>
+  );
 }
 
-/** Renders account switching shared by every tour tab. */
-function AccountSwitch({ locale, active, onChange }: AccountSwitchProps) {
+/** Switches between the Personal Gmail and Work Workspace demo accounts. */
+function AccountPillSwitch({
+  label,
+  accountId,
+  onChange,
+}: {
+  label: string;
+  accountId: AccountId;
+  onChange: (id: AccountId) => void;
+}) {
   return (
-    <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <span className="text-xs font-black uppercase text-slate-500">
-        {TEXT[locale].switchAccount}
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+        {label}:
       </span>
-      <div className="flex gap-2">
-        {(Object.keys(ACCOUNTS) as AccountId[]).map((id) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onChange(id)}
-            className={`${BUTTON_CLASS} flex-1 ${active === id ? "border-blue-300 bg-blue-50 text-blue-700" : ""}`}
-          >
-            <Mail className="h-4 w-4" /> {ACCOUNTS[id].label}
-          </button>
-        ))}
+      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-[#191b21]">
+        {(["personal", "work"] as const).map((id) => {
+          const active = accountId === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChange(id)}
+              aria-pressed={active}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                active
+                  ? "bg-white text-slate-950 shadow-sm dark:bg-blue-600 dark:text-white"
+                  : "text-slate-600 hover:text-slate-950 dark:text-slate-300"
+              }`}
+            >
+              {TOUR_ACCOUNTS[id].label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-/** Renders searchable history with favorite and copy actions. */
-function HistoryDemo({
-  locale,
-  account,
+/** Accessible ARIA tablist switching across the 5 interactive Product Tour sections. */
+function TourTabBar({
+  activeTab,
+  onSelect,
+  labels,
 }: {
-  locale: Locale;
-  account: DemoAccount;
+  activeTab: TourTabId;
+  onSelect: (tab: TourTabId) => void;
+  labels: Record<TourTabId, string>;
 }) {
-  const text = TEXT[locale];
-  const [query, setQuery] = useState("");
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [favorites, setFavorites] = useState<Set<string>>(
-    () => new Set(["p1", "w1"]),
-  );
-  const [copied, setCopied] = useState<string | null>(null);
-  const needle = query.trim().toLowerCase();
-  const rows = account.aliases.filter((item) => {
-    const matchesQuery =
-      !needle ||
-      [item.alias, item.tag, item.source].some((value) =>
-        value.toLowerCase().includes(needle),
-      );
-    return matchesQuery && (!favoritesOnly || favorites.has(item.id));
-  });
-
-  /** Toggles one alias in the demo favorites set. */
-  const toggleFavorite = (id: string) => {
-    setFavorites((current) => {
-      const next = new Set(current);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  /** Copies an alias and briefly displays success feedback. */
-  const copyAlias = async (alias: string) => {
-    try {
-      await navigator.clipboard.writeText(alias);
-    } catch {
-      setCopied(null);
-      return;
-    }
-    setCopied(alias);
-    window.setTimeout(() => setCopied(null), 1200);
-  };
+  const tabs: Array<{ id: TourTabId; icon: typeof Globe; label: string }> = [
+    { id: "rules", icon: Globe, label: labels.rules },
+    { id: "lifecycle", icon: Filter, label: labels.lifecycle },
+    { id: "statistics", icon: BarChart3, label: labels.statistics },
+    { id: "backup", icon: KeyRound, label: labels.backup },
+    { id: "accounts", icon: UserCheck, label: labels.accounts },
+  ];
 
   return (
-    <DemoLayout
-      icon={<History />}
-      title={text.historyTitle}
-      desc={text.historyDesc}
+    <div
+      role="tablist"
+      aria-label="Product tour sections"
+      className="mt-8 flex flex-wrap gap-2"
     >
-      <label className="flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
-        <Search className="h-4 w-4 text-slate-400" />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={text.search}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-        />
-      </label>
-      <div className="mt-3 flex gap-2">
-        <FilterButton
-          active={!favoritesOnly}
-          onClick={() => setFavoritesOnly(false)}
-        >
-          {text.all}
-        </FilterButton>
-        <FilterButton
-          active={favoritesOnly}
-          onClick={() => setFavoritesOnly(true)}
-        >
-          <Star className="h-4 w-4" /> {text.favorites}
-        </FilterButton>
-      </div>
-      <HistoryRows
-        rows={rows}
-        favorites={favorites}
-        copied={copied}
-        emptyLabel={text.empty}
-        favoriteLabel={text.favorites}
-        onFavorite={toggleFavorite}
-        onCopy={copyAlias}
-      />
-    </DemoLayout>
-  );
-}
-
-/** Renders one history filter action. */
-function FilterButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${BUTTON_CLASS} ${active ? "border-blue-300 bg-blue-50 text-blue-700" : ""}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** Renders filtered history rows and their actions. */
-function HistoryRows({
-  rows,
-  favorites,
-  copied,
-  emptyLabel,
-  favoriteLabel,
-  onFavorite,
-  onCopy,
-}: {
-  rows: DemoAccount["aliases"];
-  favorites: Set<string>;
-  copied: string | null;
-  emptyLabel: string;
-  favoriteLabel: string;
-  onFavorite: (id: string) => void;
-  onCopy: (alias: string) => void;
-}) {
-  if (!rows.length) {
-    return (
-      <div className="mt-3 rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-        {emptyLabel}
-      </div>
-    );
-  }
-
-  return (
-    <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
-      {rows.map((item) => {
-        const isFavorite = favorites.has(item.id);
+      {tabs.map((item) => {
+        const Icon = item.icon;
+        const selected = activeTab === item.id;
         return (
-          <div
+          <button
             key={item.id}
-            className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b border-slate-100 px-3 py-3 last:border-b-0"
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onSelect(item.id)}
+            className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-extrabold transition sm:text-sm ${
+              selected
+                ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 dark:border-white/10 dark:bg-[#191b21] dark:text-slate-200"
+            }`}
           >
-            <div className="min-w-0">
-              <p className="truncate font-mono text-xs font-bold text-slate-800">
-                {item.alias}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">
-                {item.source} · #{item.tag}
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label={`${favoriteLabel}: ${item.alias}`}
-              onClick={() => onFavorite(item.id)}
-              className={`grid h-8 w-8 place-items-center rounded-lg ${isFavorite ? "bg-amber-50 text-amber-500" : "text-slate-300 hover:bg-slate-50"}`}
-            >
-              <Star className={`h-4 w-4 ${isFavorite ? "fill-current" : ""}`} />
-            </button>
-            <button
-              type="button"
-              aria-label={`Copy ${item.alias}`}
-              onClick={() => onCopy(item.alias)}
-              className="grid h-8 w-8 place-items-center rounded-lg text-blue-600 hover:bg-blue-50"
-            >
-              {copied === item.alias ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )}
-            </button>
-          </div>
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            <span>{item.label}</span>
+          </button>
         );
       })}
     </div>
   );
 }
 
-/** Renders account-specific metrics and an activity chart. */
-function StatisticsDemo({
-  locale,
-  account,
-  accountId,
+/** Interactive per-site rule editor demonstrating Reuse/New modes and randomFormat overrides. */
+function SiteRulesDemo({
+  t,
+  email,
 }: {
-  locale: Locale;
-  account: DemoAccount;
-  accountId: AccountId;
+  t: (typeof TOUR_TEXT)[Locale];
+  email: string;
 }) {
-  const text = TEXT[locale];
-  const topTag = account.aliases[0]?.tag ?? "—";
-  const metrics = [
-    { label: text.total, value: account.aliases.length },
-    { label: text.today, value: 2 },
-    { label: text.tags, value: account.aliases.length },
-    { label: text.topTag, value: `#${topTag}` },
-  ];
+  const [site, setSite] = useState("amazon.com");
+  const [mode, setMode] = useState<"reuse" | "new">("new");
+  const [format, setFormat] = useState<RuleFormatId>("private-mail");
+
+  const [local, domain] = email.split("@");
+  const computedTag =
+    mode === "reuse" ? site.split(".")[0] : FORMAT_PREVIEW_SUFFIX[format];
+  const resolvedAlias = `${local}+${computedTag}@${domain}`;
 
   return (
-    <DemoLayout
-      icon={<BarChart3 />}
-      title={text.statsTitle}
-      desc={text.statsDesc}
-    >
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metrics.map((metric) => (
-          <div key={metric.label} className={CARD_CLASS}>
-            <p className="text-xs font-bold text-slate-500">{metric.label}</p>
-            <p className="mt-2 text-2xl font-black text-slate-950">
-              {metric.value}
-            </p>
-          </div>
-        ))}
-      </div>
-      <div className={`${CARD_CLASS} mt-3`}>
-        <p className="text-sm font-black text-slate-800">{text.activity}</p>
-        <div className="mt-8 flex h-36 items-end gap-3 border-b border-slate-200 px-2">
-          {ACTIVITY[accountId].map((item) => (
-            <div
-              key={item.day}
-              className="relative flex-1 rounded-t-xl bg-gradient-to-t from-blue-600 to-blue-400"
-              style={{ height: `${18 + item.value * 15}%` }}
+    <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+      <div>
+        <h3 className="text-xl font-black text-slate-950 dark:text-white">
+          {t.rulesTitle}
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+          {t.rulesDesc}
+        </p>
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          {["amazon.com", "github.com", "notion.so"].map((domainOption) => (
+            <button
+              key={domainOption}
+              type="button"
+              onClick={() => setSite(domainOption)}
+              className={`rounded-xl border px-3 py-1.5 font-mono text-xs font-bold transition ${
+                site === domainOption
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-slate-200 bg-white text-slate-700 dark:border-white/10 dark:bg-[#20232b] dark:text-slate-200"
+              }`}
             >
-              <span className="absolute -top-6 inset-x-0 text-center text-[10px] font-bold text-slate-500">
-                {item.value}
-              </span>
-            </div>
+              {domainOption}
+            </button>
           ))}
         </div>
       </div>
-    </DemoLayout>
-  );
-}
 
-/** Renders preset selection and a live alias preview. */
-function PresetsDemo({
-  locale,
-  account,
-}: {
-  locale: Locale;
-  account: DemoAccount;
-}) {
-  const text = TEXT[locale];
-  const [selected, setSelected] =
-    useState<(typeof PRESETS)[number]>("shopping");
-  const [custom, setCustom] = useState("");
-  const [used, setUsed] = useState(false);
-  const [name = "user", domain = "gmail.com"] = account.email.split("@");
-  const tag = custom.trim().replace(/\s+/g, "-") || selected;
-  const alias = `${name}+${tag}@${domain}`;
-
-  /** Selects a built-in preset and resets the preview state. */
-  const selectPreset = (preset: (typeof PRESETS)[number]) => {
-    setSelected(preset);
-    setCustom("");
-    setUsed(false);
-  };
-
-  return (
-    <DemoLayout
-      icon={<Tags />}
-      title={text.presetsTitle}
-      desc={text.presetsDesc}
-    >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {PRESETS.map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            onClick={() => selectPreset(preset)}
-            className={`${CARD_CLASS} text-left transition hover:border-blue-300 ${selected === preset && !custom ? "border-blue-400 bg-blue-50" : ""}`}
-          >
-            <Tags className="h-4 w-4 text-blue-600" />
-            <p className="mt-3 text-sm font-black capitalize text-slate-950">
-              {preset}
-            </p>
-            <p className="mt-1 font-mono text-xs text-slate-500">+{preset}</p>
-          </button>
-        ))}
-      </div>
-      <label className="mt-4 block">
-        <span className="text-xs font-black text-slate-600">
-          {text.customTag}
-        </span>
-        <div className="mt-2 flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
-          <Plus className="h-4 w-4 text-blue-600" />
-          <input
-            value={custom}
-            onChange={(event) => {
-              setCustom(event.target.value);
-              setUsed(false);
-            }}
-            placeholder={text.placeholder}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-          />
-        </div>
-      </label>
-      <div className="mt-4 grid gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-        <div className="min-w-0">
-          <p className="text-xs font-bold text-slate-500">{text.preview}</p>
-          <p className="mt-1 truncate font-mono text-sm font-black text-blue-800">
-            {alias}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setUsed(true)}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-black text-white"
-        >
-          {used ? (
-            <Check className="h-4 w-4" />
-          ) : (
-            <ArrowRight className="h-4 w-4" />
-          )}
-          {used ? text.used : text.useAlias}
-        </button>
-      </div>
-    </DemoLayout>
-  );
-}
-
-/** Renders multi-account data isolation. */
-function AccountsDemo({
-  locale,
-  active,
-  onChange,
-}: {
-  locale: Locale;
-  active: AccountId;
-  onChange: (id: AccountId) => void;
-}) {
-  const text = TEXT[locale];
-  return (
-    <DemoLayout
-      icon={<Users />}
-      title={text.accountsTitle}
-      desc={text.accountsDesc}
-    >
-      <div className="space-y-3">
-        {(Object.keys(ACCOUNTS) as AccountId[]).map((id) => {
-          const account = ACCOUNTS[id];
-          const isActive = active === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onChange(id)}
-              className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border p-4 text-left transition ${isActive ? "border-blue-400 bg-blue-50" : "border-slate-200 bg-white hover:border-blue-200"}`}
-            >
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-600 font-black text-white">
-                {account.label.charAt(0)}
-              </span>
-              <span className="min-w-0">
-                <strong className="block text-sm text-slate-950">
-                  {account.label}
-                </strong>
-                <small className="mt-1 block truncate text-xs text-slate-500">
-                  {account.email} · {account.aliases.length} {text.saved}
-                </small>
-              </span>
-              {isActive ? (
-                <b className="rounded-full bg-blue-100 px-2 py-1 text-[10px] text-blue-700">
-                  {text.active}
-                </b>
-              ) : (
-                <ChevronRight className="h-4 w-4 text-slate-400" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50 p-3 text-xs font-black text-blue-700">
-        <Check className="h-4 w-4" /> {text.isolated}
-      </div>
-    </DemoLayout>
-  );
-}
-
-/** Renders a simulated website form and extension context menu. */
-function ContextDemo({
-  locale,
-  account,
-}: {
-  locale: Locale;
-  account: DemoAccount;
-}) {
-  const text = TEXT[locale];
-  const [open, setOpen] = useState(true);
-  const [value, setValue] = useState("");
-  const suggestions = [
-    account.aliases[0]?.alias ?? account.email,
-    account.email,
-  ];
-
-  /** Fills the simulated form with a selected alias. */
-  const selectAlias = (alias: string) => {
-    setValue(alias);
-    setOpen(false);
-  };
-
-  return (
-    <DemoLayout
-      icon={<MousePointer2 />}
-      title={text.contextTitle}
-      desc={text.contextDesc}
-    >
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-        <BrowserBar />
-        <div className="relative min-h-[340px] p-6 text-slate-950">
-          <h4 className="text-xl font-black">{text.formTitle}</h4>
-          <label className="mt-5 block max-w-md">
-            <span className="mb-2 block text-xs font-black text-slate-700">
-              {text.email}
-            </span>
-            <input
-              value={value}
-              readOnly
-              placeholder={account.email}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                setOpen(true);
-              }}
-              className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
-            />
-          </label>
-          <p className="mt-2 flex items-center gap-2 text-xs text-slate-500">
-            <MousePointer2 className="h-4 w-4" /> {text.rightClick}
-          </p>
-          {open ? (
-            <ContextMenu suggestions={suggestions} onSelect={selectAlias} />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs font-black text-green-700"
-            >
-              <Check className="h-4 w-4" />
-              <span className="truncate">
-                {text.filled}: {value}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
-    </DemoLayout>
-  );
-}
-
-/** Renders a decorative browser bar for the context-menu demo. */
-function BrowserBar() {
-  return (
-    <div className="flex h-11 items-center gap-2 bg-slate-950 px-3">
-      <i className="h-2 w-2 rounded-full bg-red-400" />
-      <i className="h-2 w-2 rounded-full bg-amber-400" />
-      <i className="h-2 w-2 rounded-full bg-green-400" />
-      <span className="ml-2 text-[10px] font-bold text-slate-400">
-        newsletter.example.com
-      </span>
+      <SiteRuleConfigCard
+        t={t}
+        mode={mode}
+        setMode={setMode}
+        format={format}
+        setFormat={setFormat}
+        resolvedAlias={resolvedAlias}
+      />
     </div>
   );
 }
 
-/** Renders the simulated extension context menu. */
-function ContextMenu({
-  suggestions,
-  onSelect,
+/** Interactive configuration box for Reuse/New rule mode and custom formats. */
+function SiteRuleConfigCard({
+  t,
+  mode,
+  setMode,
+  format,
+  setFormat,
+  resolvedAlias,
 }: {
-  suggestions: string[];
-  onSelect: (alias: string) => void;
+  t: (typeof TOUR_TEXT)[Locale];
+  mode: "reuse" | "new";
+  setMode: (mode: "reuse" | "new") => void;
+  format: RuleFormatId;
+  setFormat: (format: RuleFormatId) => void;
+  resolvedAlias: string;
 }) {
   return (
-    <div className="absolute left-8 top-40 w-[min(310px,calc(100%-4rem))] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl">
-      <p className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-black">
-        Gmail Alias Toolkit
-      </p>
-      {suggestions.map((alias) => (
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111318]">
+      <div className="grid grid-cols-2 gap-2">
         <button
-          key={alias}
           type="button"
-          onClick={() => onSelect(alias)}
-          className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-slate-100 px-3 py-3 text-left text-xs hover:bg-blue-50"
+          onClick={() => setMode("reuse")}
+          className={`rounded-xl border p-2.5 text-left text-xs font-bold ${
+            mode === "reuse"
+              ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+              : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300"
+          }`}
         >
-          <Mail className="h-4 w-4 text-blue-600" />
-          <span className="truncate font-mono">{alias}</span>
-          <ChevronRight className="h-4 w-4 text-slate-400" />
+          {t.ruleModeReuse}
         </button>
+        <button
+          type="button"
+          onClick={() => setMode("new")}
+          className={`rounded-xl border p-2.5 text-left text-xs font-bold ${
+            mode === "new"
+              ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+              : "border-slate-200 text-slate-600 dark:border-white/10 dark:text-slate-300"
+          }`}
+        >
+          {t.ruleModeNew}
+        </button>
+      </div>
+
+      {mode === "new" && (
+        <div>
+          <p className="mb-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
+            {t.ruleFormatLabel}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                "tag",
+                "private-mail",
+                "alphanumeric",
+                "words",
+                "timestamp",
+              ] as const
+            ).map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setFormat(fmt)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                  format === fmt
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 text-slate-700 dark:bg-[#20232b] dark:text-slate-200"
+                }`}
+              >
+                {fmt}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+          {t.rulePreviewLabel}
+        </p>
+        <p className="mt-1 font-mono text-sm font-black text-slate-950 dark:text-white">
+          {resolvedAlias}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Interactive History Lifecycle table with note search, status cycling, and Gmail filter copy. */
+function LifecycleDemo({
+  t,
+  aliases,
+  onCycleStatus,
+}: {
+  t: (typeof TOUR_TEXT)[Locale];
+  aliases: TourAliasItem[];
+  onCycleStatus: (id: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [favorites, setFavorites] = useState<string[]>([aliases[0]?.id ?? ""]);
+  const [copiedId, setCopiedId] = useState("");
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return aliases;
+    return aliases.filter(
+      (item) =>
+        item.alias.toLowerCase().includes(q) ||
+        item.source.toLowerCase().includes(q) ||
+        item.note.toLowerCase().includes(q),
+    );
+  }, [aliases, query]);
+
+  /** Copies the Gmail `to:(alias)` query and triggers temporary feedback. */
+  const copyFilter = (item: TourAliasItem) => {
+    navigator.clipboard?.writeText(`to:(${item.alias})`).catch(() => undefined);
+    setCopiedId(item.id);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setCopiedId(""), 1400);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-xl font-black text-slate-950 dark:text-white">
+            {t.lifecycleTitle}
+          </h3>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            {t.lifecycleDesc}
+          </p>
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.search}
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs font-medium dark:border-white/10 dark:bg-[#111318] dark:text-white"
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {filtered.map((item) => (
+          <LifecycleDemoCard
+            key={item.id}
+            item={item}
+            starred={favorites.includes(item.id)}
+            copied={copiedId === item.id}
+            copyLabel={t.copyFilter}
+            copiedLabel={t.copied}
+            onCycleStatus={() => onCycleStatus(item.id)}
+            onToggleStar={() =>
+              setFavorites((prev) =>
+                prev.includes(item.id)
+                  ? prev.filter((id) => id !== item.id)
+                  : [...prev, item.id],
+              )
+            }
+            onCopyFilter={() => copyFilter(item)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Single lifecycle entry card displaying status pill, usage counter, favorite star, and filter action. */
+function LifecycleDemoCard({
+  item,
+  starred,
+  copied,
+  copyLabel,
+  copiedLabel,
+  onCycleStatus,
+  onToggleStar,
+  onCopyFilter,
+}: {
+  item: TourAliasItem;
+  starred: boolean;
+  copied: boolean;
+  copyLabel: string;
+  copiedLabel: string;
+  onCycleStatus: () => void;
+  onToggleStar: () => void;
+  onCopyFilter: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-white/10 dark:bg-[#111318]">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-mono text-xs font-bold text-slate-950 dark:text-white">
+          {item.alias}
+        </p>
+        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          {item.source} · {item.note} · ×{item.useCount}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onCycleStatus}
+          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold capitalize ${STATUS_STYLE[item.status]}`}
+        >
+          {item.status}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleStar}
+          aria-label="Toggle star"
+          className="p-1"
+        >
+          <Star
+            className={`h-4 w-4 ${
+              starred ? "fill-amber-400 text-amber-400" : "text-slate-400"
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+        <button
+          type="button"
+          onClick={onCopyFilter}
+          className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+        >
+          {copied ? (
+            <Check className="h-3 w-3" aria-hidden="true" />
+          ) : (
+            <Filter className="h-3 w-3" aria-hidden="true" />
+          )}
+          <span>{copied ? copiedLabel : copyLabel}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Summary metric cards for saved alias count, cumulative usage, and burned totals. */
+function InsightMetricCards({
+  totalLabel,
+  usesLabel,
+  burnedLabel,
+  totalCount,
+  totalUses,
+  burnedCount,
+}: {
+  totalLabel: string;
+  usesLabel: string;
+  burnedLabel: string;
+  totalCount: number;
+  totalUses: number;
+  burnedCount: number;
+}) {
+  const metrics = [
+    { label: totalLabel, value: totalCount, danger: false },
+    { label: usesLabel, value: totalUses, danger: false },
+    { label: burnedLabel, value: burnedCount, danger: true },
+  ];
+
+  return (
+    <div className="mt-5 grid grid-cols-3 gap-3">
+      {metrics.map((metric) => (
+        <div
+          key={metric.label}
+          className="rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-white/10 dark:bg-[#111318]"
+        >
+          <p
+            className={`text-2xl font-black ${
+              metric.danger
+                ? "text-rose-500"
+                : "text-slate-950 dark:text-white"
+            }`}
+          >
+            {metric.value}
+          </p>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            {metric.label}
+          </p>
+        </div>
       ))}
     </div>
   );
 }
 
-/** Provides the shared two-column layout for product-tour demos. */
-function DemoLayout({
-  icon,
-  title,
-  desc,
-  children,
+/** Statistics panel displaying KPI totals, Top Websites, and day-labeled 7-day bars. */
+function StatisticsInsightsDemo({
+  t,
+  accountId,
+  aliases,
 }: {
-  icon: ReactNode;
-  title: string;
-  desc: string;
-  children: ReactNode;
+  t: (typeof TOUR_TEXT)[Locale];
+  accountId: AccountId;
+  aliases: TourAliasItem[];
+}) {
+  const activity = ACTIVITY_DATA[accountId];
+  const maxVal = Math.max(...activity.map((item) => item.value), 1);
+  const totalUses = aliases.reduce((sum, item) => sum + item.useCount, 0);
+  const burnedCount = aliases.filter((item) => item.status === "burned").length;
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div>
+        <h3 className="text-xl font-black text-slate-950 dark:text-white">
+          {t.statsTitle}
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+          {t.statsDesc}
+        </p>
+
+        <InsightMetricCards
+          totalLabel={t.total}
+          usesLabel={t.uses}
+          burnedLabel={t.burned}
+          totalCount={aliases.length}
+          totalUses={totalUses}
+          burnedCount={burnedCount}
+        />
+      </div>
+
+      <ActivityBarChart
+        title={t.activity}
+        activity={activity}
+        maxVal={maxVal}
+      />
+    </div>
+  );
+}
+
+/** Single day bar column inside the 7-day activity chart. */
+function ActivityBarColumn({
+  day,
+  value,
+  maxVal,
+}: {
+  day: string;
+  value: number;
+  maxVal: number;
 }) {
   return (
-    <div className="grid min-h-[500px] lg:grid-cols-[minmax(260px,0.72fr)_minmax(0,1.28fr)]">
-      <div className="border-b border-slate-200 bg-slate-50 p-8 lg:border-b-0 lg:border-r">
-        <span className="grid h-12 w-12 place-items-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20 [&>svg]:h-5 [&>svg]:w-5">
-          {icon}
-        </span>
-        <h3 className="mt-6 text-3xl font-black tracking-tight text-slate-950">
-          {title}
-        </h3>
-        <p className="mt-4 leading-7 text-slate-600">{desc}</p>
+    <div className="flex flex-col items-center gap-1.5">
+      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+        {value}
+      </span>
+      <div className="flex h-28 w-full items-end rounded-lg bg-slate-100 p-1 dark:bg-[#20232b]">
+        <div
+          className="w-full rounded-md bg-blue-600 dark:bg-blue-500"
+          style={{ height: `${Math.round((value / maxVal) * 100)}%` }}
+        />
       </div>
-      <div className="p-4 sm:p-6 lg:p-8">{children}</div>
+      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+        {day}
+      </span>
+    </div>
+  );
+}
+
+/** Seven-day bar chart with explicit day-of-week axis labels below each bar. */
+function ActivityBarChart({
+  title,
+  activity,
+  maxVal,
+}: {
+  title: string;
+  activity: Array<{ day: string; value: number }>;
+  maxVal: number;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111318]">
+      <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        {title}
+      </p>
+      <div className="mt-4 grid grid-cols-7 items-end gap-2">
+        {activity.map((item) => (
+          <ActivityBarColumn
+            key={item.day}
+            day={item.day}
+            value={item.value}
+            maxVal={maxVal}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Passphrase input and merge/replace mode buttons for encrypted backup demo. */
+function BackupOptionsPanel({
+  t,
+  passphrase,
+  onChangePassphrase,
+  mode,
+  onChangeMode,
+}: {
+  t: (typeof TOUR_TEXT)[Locale];
+  passphrase: string;
+  onChangePassphrase: (value: string) => void;
+  mode: "merge" | "replace";
+  onChangeMode: (mode: "merge" | "replace") => void;
+}) {
+  return (
+    <div className="mt-4 space-y-3">
+      <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+        <label htmlFor="tour-passphrase">{t.passphraseLabel}</label>
+      </p>
+      <input
+        id="tour-passphrase"
+        type="text"
+        value={passphrase}
+        onChange={(e) => onChangePassphrase(e.target.value)}
+        className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs dark:border-white/10 dark:bg-[#111318] dark:text-white"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => onChangeMode("merge")}
+          className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+            mode === "merge"
+              ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+              : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#111318] dark:text-slate-300"
+          }`}
+        >
+          {t.modeMerge}
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeMode("replace")}
+          className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
+            mode === "replace"
+              ? "border-blue-500 bg-blue-500/15 text-blue-700 dark:text-blue-300"
+              : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#111318] dark:text-slate-300"
+          }`}
+        >
+          {t.modeReplace}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Interactive AES-256-GCM passphrase backup envelope preview. */
+function EncryptedBackupDemo({ t }: { t: (typeof TOUR_TEXT)[Locale] }) {
+  const [passphrase, setPassphrase] = useState("correct-horse-battery");
+  const [mode, setMode] = useState<"merge" | "replace">("merge");
+
+  const envelopePreview = JSON.stringify(
+    {
+      format: "gmail-alias-toolkit-encrypted-backup",
+      version: 1,
+      kdf: "PBKDF2-SHA256",
+      iterations: 210000,
+      cipher: "AES-256-GCM",
+      importMode: mode,
+      locked: passphrase.length > 0,
+    },
+    null,
+    2,
+  );
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div>
+        <h3 className="text-xl font-black text-slate-950 dark:text-white">
+          {t.backupTitle}
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+          {t.backupDesc}
+        </p>
+        <BackupOptionsPanel
+          t={t}
+          passphrase={passphrase}
+          onChangePassphrase={setPassphrase}
+          mode={mode}
+          onChangeMode={setMode}
+        />
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-950 p-4 text-slate-100 dark:border-white/10 dark:bg-[#111318]">
+        <p className="mb-2 flex items-center gap-2 text-xs font-bold text-emerald-400">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{t.envelopeLabel}</span>
+        </p>
+        <pre className="overflow-x-auto font-mono text-xs leading-6 text-slate-200">
+          {envelopePreview}
+        </pre>
+      </div>
+    </div>
+  );
+}
+
+/** Account selector grid showing Personal and Work account isolation cards. */
+function DemoAccountsGrid({
+  accountId,
+  isolatedNote,
+  onSelect,
+}: {
+  accountId: AccountId;
+  isolatedNote: string;
+  onSelect: (id: AccountId) => void;
+}) {
+  return (
+    <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+      {(["personal", "work"] as const).map((id) => {
+        const acc = TOUR_ACCOUNTS[id];
+        const active = accountId === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onSelect(id)}
+            className={`rounded-2xl border p-3.5 text-left transition ${
+              active
+                ? "border-blue-500 bg-white shadow-sm dark:bg-[#111318]"
+                : "border-slate-200 bg-white/60 dark:border-white/10 dark:bg-[#111318]/60"
+            }`}
+          >
+            <p className="text-xs font-black text-slate-950 dark:text-white">
+              {acc.label}
+            </p>
+            <p className="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+              {acc.email}
+            </p>
+            <p className="mt-2 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+              {isolatedNote}
+            </p>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Multi-account isolation & Alt+Shift+G quick autofill command demonstration. */
+function AccountsCommandDemo({
+  t,
+  accountId,
+  onSwitch,
+}: {
+  t: (typeof TOUR_TEXT)[Locale];
+  accountId: AccountId;
+  onSwitch: (id: AccountId) => void;
+}) {
+  const [filledAlias, setFilledAlias] = useState("");
+  const currentAccount = TOUR_ACCOUNTS[accountId];
+  const [local, domain] = currentAccount.email.split("@");
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-2">
+      <div>
+        <h3 className="text-xl font-black text-slate-950 dark:text-white">
+          {t.accountsTitle}
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+          {t.accountsDesc}
+        </p>
+        <DemoAccountsGrid
+          accountId={accountId}
+          isolatedNote={t.isolatedNote}
+          onSelect={(id) => {
+            onSwitch(id);
+            setFilledAlias("");
+          }}
+        />
+      </div>
+
+      <div className="flex flex-col justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111318]">
+        <button
+          type="button"
+          onClick={() => setFilledAlias(`${local}+portal@${domain}`)}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-blue-700"
+        >
+          <Keyboard className="h-4 w-4" aria-hidden="true" />
+          <span>{t.triggerCommand}</span>
+        </button>
+
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-xs dark:border-white/10 dark:bg-[#20232b]">
+          {filledAlias || `${local}@${domain}`}
+        </p>
+
+        {filledAlias && (
+          <p className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+            <Check className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {t.filledText}: {filledAlias}
+            </span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
