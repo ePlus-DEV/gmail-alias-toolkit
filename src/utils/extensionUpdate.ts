@@ -1,3 +1,5 @@
+import { browser } from "wxt/browser";
+
 export const EXTENSION_UPDATE_STORAGE_KEY = "extension_update_prompt";
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const UPDATE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -5,10 +7,16 @@ export const UPDATE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 export type ExtensionUpdateStatus = "idle" | "available" | "ready";
 export type RuntimeUpdateCheckStatus =
   "throttled" | "no_update" | "update_available";
+export type UpdateInstallSource = "store" | "manual-or-unmanaged";
 
 export interface RuntimeUpdateCheckResult {
   status: RuntimeUpdateCheckStatus;
   version?: string;
+}
+
+export interface RuntimeManifestLike {
+  version: string;
+  update_url?: string;
 }
 
 export interface ExtensionUpdateState {
@@ -24,6 +32,12 @@ interface ParsedVersion {
   prerelease: string[] | null;
   normalized: string;
 }
+
+const VALID_CHECK_STATUSES = new Set<RuntimeUpdateCheckStatus>([
+  "throttled",
+  "no_update",
+  "update_available",
+]);
 
 /** Parses browser-store versions without depending on a runtime semver package. */
 function parseVersion(value: unknown): ParsedVersion | null {
@@ -210,4 +224,126 @@ export function snoozeExtensionUpdate(
     dismissedVersion: state.availableVersion,
     dismissedUntil: now + UPDATE_SNOOZE_MS,
   };
+}
+
+/** Identifies whether a manifest carries a Store update URL or looks manually loaded. */
+export function resolveUpdateInstallSource(
+  manifest: RuntimeManifestLike | null | undefined,
+): UpdateInstallSource {
+  const rawUrl =
+    typeof manifest?.update_url === "string" ? manifest.update_url.trim() : "";
+  return rawUrl ? "store" : "manual-or-unmanaged";
+}
+
+/** Permits automatic/manual runtime Store checks only on supported Store-managed builds. */
+export function shouldAttemptStoreUpdateCheck(
+  manifest: RuntimeManifestLike | null | undefined,
+  hasRequestUpdateCheck: boolean,
+): boolean {
+  if (!hasRequestUpdateCheck) return false;
+  return resolveUpdateInstallSource(manifest) === "store";
+}
+
+/** Normalizes both MV3 object results and webextension-polyfill tuple update-check responses. */
+export function normalizeRuntimeUpdateCheckResult(
+  raw: unknown,
+): RuntimeUpdateCheckResult | null {
+  if (Array.isArray(raw)) {
+    const [status, details] = raw as [unknown, { version?: unknown }?];
+    if (!VALID_CHECK_STATUSES.has(status as RuntimeUpdateCheckStatus)) {
+      return null;
+    }
+    const version =
+      typeof details?.version === "string" ? details.version : undefined;
+    return { status: status as RuntimeUpdateCheckStatus, version };
+  }
+
+  if (!raw || typeof raw !== "object") return null;
+  const candidate = raw as {
+    status?: unknown;
+    version?: unknown;
+    details?: { version?: unknown };
+  };
+  if (!VALID_CHECK_STATUSES.has(candidate.status as RuntimeUpdateCheckStatus)) {
+    return null;
+  }
+
+  const version =
+    typeof candidate.version === "string"
+      ? candidate.version
+      : typeof candidate.details?.version === "string"
+        ? candidate.details.version
+        : undefined;
+  return { status: candidate.status as RuntimeUpdateCheckStatus, version };
+}
+
+/** Clears cached update metadata once the installed version catches up or surpasses it. */
+export function clearInstalledUpdate(
+  state: ExtensionUpdateState,
+  installedVersion: string,
+): ExtensionUpdateState {
+  if (
+    state.availableVersion &&
+    !isExtensionVersionNewer(state.availableVersion, installedVersion)
+  ) {
+    return { status: "idle", lastCheckedAt: state.lastCheckedAt };
+  }
+  return state;
+}
+
+/** Resolves extension local storage while honoring runtime global test stubs. */
+function getLocalStorageArea() {
+  const globalBrowser = (
+    globalThis as {
+      browser?: { storage?: { local?: typeof browser.storage.local } };
+    }
+  ).browser;
+  return globalBrowser?.storage?.local ?? browser?.storage?.local;
+}
+
+/** Reads and validates the locally persisted extension update prompt state. */
+export async function readStoredExtensionUpdateState(): Promise<ExtensionUpdateState> {
+  const storage = getLocalStorageArea();
+  if (!storage) return { status: "idle" };
+  const result = await storage.get(EXTENSION_UPDATE_STORAGE_KEY);
+  return normalizeExtensionUpdateState(result[EXTENSION_UPDATE_STORAGE_KEY]);
+}
+
+/** Persists update prompt state so popup and background stay synchronized. */
+export async function writeStoredExtensionUpdateState(
+  state: ExtensionUpdateState,
+): Promise<void> {
+  const storage = getLocalStorageArea();
+  if (!storage) return;
+  await storage.set({ [EXTENSION_UPDATE_STORAGE_KEY]: state });
+}
+
+/** Stores a ready-to-apply update even when `onUpdateAvailable` fires with popup closed. */
+export async function persistReadyExtensionUpdate(
+  availableVersion: string,
+  installedVersion: string,
+  checkedAt = Date.now(),
+): Promise<ExtensionUpdateState> {
+  const existing = clearInstalledUpdate(
+    await readStoredExtensionUpdateState(),
+    installedVersion,
+  );
+  const nextState = clearInstalledUpdate(
+    markExtensionUpdateReady(existing, availableVersion, checkedAt),
+    installedVersion,
+  );
+  await writeStoredExtensionUpdateState(nextState);
+  return nextState;
+}
+
+/** Clears stale cached update prompts after extension installation or update restart. */
+export async function clearStaleExtensionUpdate(
+  installedVersion: string,
+): Promise<ExtensionUpdateState> {
+  const existing = await readStoredExtensionUpdateState();
+  const nextState = clearInstalledUpdate(existing, installedVersion);
+  if (nextState !== existing) {
+    await writeStoredExtensionUpdateState(nextState);
+  }
+  return nextState;
 }

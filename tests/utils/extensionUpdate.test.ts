@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyRuntimeUpdateCheckResult,
+  clearInstalledUpdate,
+  clearStaleExtensionUpdate,
   compareExtensionVersions,
+  EXTENSION_UPDATE_STORAGE_KEY,
   isExtensionVersionNewer,
   markExtensionUpdateReady,
   normalizeExtensionUpdateState,
+  normalizeRuntimeUpdateCheckResult,
+  persistReadyExtensionUpdate,
+  resolveUpdateInstallSource,
+  shouldAttemptStoreUpdateCheck,
   shouldCheckForExtensionUpdate,
   shouldShowExtensionUpdatePrompt,
   snoozeExtensionUpdate,
@@ -159,5 +166,96 @@ describe("extension update prompt visibility", () => {
     expect(
       shouldShowExtensionUpdatePrompt(snoozed, "1.3.2", now + UPDATE_SNOOZE_MS),
     ).toBe(true);
+  });
+});
+
+describe("cross-browser update checks and background storage persistence", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("separates Store-managed manifests from manual ZIP or unsupported browsers", () => {
+    const storeManifest = {
+      version: "1.3.4",
+      update_url: "https://clients2.google.com/service/update2/crx",
+    };
+    const manualManifest = { version: "1.3.4" };
+
+    expect(resolveUpdateInstallSource(storeManifest)).toBe("store");
+    expect(resolveUpdateInstallSource(manualManifest)).toBe(
+      "manual-or-unmanaged",
+    );
+    expect(shouldAttemptStoreUpdateCheck(storeManifest, true)).toBe(true);
+    expect(shouldAttemptStoreUpdateCheck(manualManifest, true)).toBe(false);
+    expect(shouldAttemptStoreUpdateCheck(storeManifest, false)).toBe(false);
+  });
+
+  it("normalizes MV3 object, nested details, and polyfill tuple responses", () => {
+    expect(
+      normalizeRuntimeUpdateCheckResult({
+        status: "update_available",
+        version: "1.4.0",
+      }),
+    ).toEqual({ status: "update_available", version: "1.4.0" });
+
+    expect(
+      normalizeRuntimeUpdateCheckResult({
+        status: "update_available",
+        details: { version: "1.4.1" },
+      }),
+    ).toEqual({ status: "update_available", version: "1.4.1" });
+
+    expect(
+      normalizeRuntimeUpdateCheckResult([
+        "update_available",
+        { version: "1.4.2" },
+      ]),
+    ).toEqual({ status: "update_available", version: "1.4.2" });
+
+    expect(normalizeRuntimeUpdateCheckResult(["throttled"])).toEqual({
+      status: "throttled",
+      version: undefined,
+    });
+
+    expect(normalizeRuntimeUpdateCheckResult({ status: "unknown" })).toBeNull();
+  });
+
+  it("persists ready updates in background storage and clears stale prompts after update", async () => {
+    const store: Record<string, unknown> = {};
+    vi.stubGlobal("browser", {
+      storage: {
+        local: {
+          get: vi.fn((key: string) => Promise.resolve({ [key]: store[key] })),
+          set: vi.fn((patch: Record<string, unknown>) => {
+            Object.assign(store, patch);
+            return Promise.resolve();
+          }),
+        },
+      },
+    });
+
+    const ready = await persistReadyExtensionUpdate("1.4.0", "1.3.4", 12345);
+    expect(ready).toMatchObject({
+      status: "ready",
+      availableVersion: "1.4.0",
+      lastCheckedAt: 12345,
+    });
+    expect(store[EXTENSION_UPDATE_STORAGE_KEY]).toMatchObject({
+      status: "ready",
+      availableVersion: "1.4.0",
+    });
+
+    expect(clearInstalledUpdate(ready, "1.4.0")).toEqual({
+      status: "idle",
+      lastCheckedAt: 12345,
+    });
+
+    const cleared = await clearStaleExtensionUpdate("1.4.0");
+    expect(cleared).toEqual({ status: "idle", lastCheckedAt: 12345 });
+    expect(store[EXTENSION_UPDATE_STORAGE_KEY]).toEqual({
+      status: "idle",
+      lastCheckedAt: 12345,
+    });
   });
 });

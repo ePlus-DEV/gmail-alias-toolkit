@@ -26,6 +26,10 @@ import {
   saveAliasesToAccountHistory,
   type AliasStats,
 } from "../src/services/aliasHistoryService";
+import {
+  clearStaleExtensionUpdate,
+  persistReadyExtensionUpdate,
+} from "../src/utils/extensionUpdate";
 
 interface EmailAccount {
   email: string;
@@ -492,17 +496,40 @@ export default defineBackground(() => {
     }
   }
 
+  /** Syncs extension update state on install/startup so stale Store prompts clear cleanly. */
+  async function syncExtensionUpdateOnLifecycle() {
+    const installedVersion = browser.runtime.getManifest?.()?.version;
+    if (installedVersion) {
+      await clearStaleExtensionUpdate(installedVersion);
+    }
+  }
+
   browser.runtime.onInstalled.addListener(async () => {
     await migrateLegacyStorageKeys();
+    await syncExtensionUpdateOnLifecycle();
     await createContextMenus();
     await syncActiveTabContextMenu();
     await updateBadge();
   });
 
   browser.runtime.onStartup?.addListener(async () => {
+    await syncExtensionUpdateOnLifecycle();
     await createContextMenus();
     await syncActiveTabContextMenu();
     await updateBadge();
+  });
+
+  (
+    browser.runtime as unknown as {
+      onUpdateAvailable?: {
+        addListener(listener: (details: { version?: string }) => void): void;
+      };
+    }
+  )?.onUpdateAvailable?.addListener(async (details) => {
+    const installedVersion = browser.runtime.getManifest?.()?.version;
+    if (details?.version && installedVersion) {
+      await persistReadyExtensionUpdate(details.version, installedVersion);
+    }
   });
 
   browser.storage.onChanged.addListener(async (changes) => {
